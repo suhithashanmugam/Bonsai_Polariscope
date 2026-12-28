@@ -99,6 +99,7 @@
         { x: 8, y: 1, type: "bud", targetAngle: 45 },
         { x: 5, y: 3, type: "polarizer", angle: 0 },
         { x: 5, y: 4, type: "mirror", slash: "/" },
+        { x: 3, y: 4, type: "polarizer", angle: 135 },
         { x: 2, y: 4, type: "bud", targetAngle: 90 },
         { x: 6, y: 3, type: "stone" }
       ]
@@ -202,6 +203,11 @@
     undoStack = [];
     levelWon = false;
     tutorialStep = 0;
+    CRYSTAL_BRIDGES[0].locked = true;
+    CRYSTAL_BRIDGES[0].activation = 0;
+    CRYSTAL_BRIDGES[2].locked = true;
+    CRYSTAL_BRIDGES[2].activation = 0;
+    syncBarriersToPhase();
     winOverlay.classList.add("hidden");
     levelNameEl.textContent = lvl.name;
     updateMoves();
