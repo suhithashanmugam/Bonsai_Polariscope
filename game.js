@@ -189,7 +189,7 @@
     const lvl = LEVELS[currentLevelIdx];
     grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     for (const t of lvl.tiles) {
-      grid[t.y][t.x] = { ...t, litAngle: null, bloomed: false };
+      grid[t.y][t.x] = { ...t, litAngle: null, bloomed: false, visualAngle: t.angle ?? 0 };
     }
     moves = 0;
     undoStack = [];
@@ -796,6 +796,12 @@
           ctx.closePath();
           ctx.fill();
         } else if (t.type === "polarizer") {
+          // Smoothly interpolate visualAngle toward target angle
+          if (t.visualAngle === undefined) t.visualAngle = t.angle;
+          let diff = ((t.angle - t.visualAngle + 540) % 360) - 180;
+          if (Math.abs(diff) < 0.2) t.visualAngle = t.angle;
+          else t.visualAngle = (t.visualAngle + diff * 0.22 + 360) % 360;
+
           const col = POLARIZATION_COLORS[t.angle];
           // Outer graduated polariscope ring
           ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
@@ -812,14 +818,25 @@
           ctx.fill();
           ctx.stroke();
 
-          // Polarization axis lines
-          ctx.rotate((t.angle * Math.PI) / 180);
+          // Polarization axis lines using smooth visualAngle
+          ctx.rotate((t.visualAngle * Math.PI) / 180);
           ctx.strokeStyle = col;
           ctx.lineWidth = 2;
           for (let offset = -10; offset <= 10; offset += 10) {
             ctx.beginPath();
             ctx.moveTo(-15, offset);
             ctx.lineTo(15, offset);
+            ctx.stroke();
+          }
+
+          // Hidden stress lines revealed around active polarizers
+          ctx.rotate((-t.visualAngle * Math.PI) / 180);
+          const stressAlpha = t.crossed ? 0.12 : 0.42;
+          ctx.strokeStyle = `rgba(184, 245, 245, ${stressAlpha})`;
+          ctx.lineWidth = 1.1;
+          for (let s = -1; s <= 1; s += 2) {
+            ctx.beginPath();
+            ctx.arc(s * 8, 0, 14, -0.7, 0.7);
             ctx.stroke();
           }
         } else if (t.type === "canopy") {
