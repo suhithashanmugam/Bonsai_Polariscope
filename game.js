@@ -430,6 +430,19 @@
     };
   }
 
+  const GARDEN_ROCKS = [
+    { x: 64, y: 470, rx: 18, ry: 12 },
+    { x: 88, y: 478, rx: 11, ry: 8 },
+    { x: canvas.width - 70, y: 490, rx: 22, ry: 14 },
+    { x: canvas.width - 102, y: 500, rx: 12, ry: 9 },
+    { x: 75, y: 80, rx: 16, ry: 10 }
+  ];
+
+  const CRYSTAL_BRIDGES = [
+    { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)", locked: true },
+    { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false }
+  ];
+
   function drawGardenBackground() {
     ctx.save();
 
@@ -471,23 +484,27 @@
     }
 
     // Crystal bridges spanning between terraces
-    const bridges = [
-      { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)" },
-      { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)" }
-    ];
-    for (const b of bridges) {
+    for (const b of CRYSTAL_BRIDGES) {
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.rot);
       ctx.shadowColor = b.edge;
       ctx.shadowBlur = 12;
-      ctx.fillStyle = b.col;
-      ctx.strokeStyle = b.edge;
+      ctx.fillStyle = b.locked ? "rgba(80, 90, 105, 0.45)" : b.col;
+      ctx.strokeStyle = b.locked ? "rgba(244, 162, 97, 0.75)" : b.edge;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 6);
       ctx.fill();
       ctx.stroke();
+      if (b.locked) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#f4a261";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🔒", 0, 0);
+      }
       ctx.restore();
     }
 
@@ -514,14 +531,7 @@
     }
 
     // Decorative garden rocks
-    const rocks = [
-      { x: 64, y: 470, rx: 18, ry: 12 },
-      { x: 88, y: 478, rx: 11, ry: 8 },
-      { x: canvas.width - 70, y: 490, rx: 22, ry: 14 },
-      { x: canvas.width - 102, y: 500, rx: 12, ry: 9 },
-      { x: 75, y: 80, rx: 16, ry: 10 }
-    ];
-    for (const r of rocks) {
+    for (const r of GARDEN_ROCKS) {
       ctx.fillStyle = "#2b353b";
       ctx.strokeStyle = "#4f5f69";
       ctx.lineWidth = 1.5;
@@ -807,6 +817,54 @@
     }
   }
 
+  function canMoveTo(gx, gy) {
+    // 1. Garden boundaries
+    if (gx < -0.8 || gx > COLS - 0.2 || gy < -0.6 || gy > ROWS - 0.2) {
+      return false;
+    }
+
+    const px = OFFSET_X + (gx + 0.5) * TILE_SIZE;
+    const py = OFFSET_Y + (gy + 0.5) * TILE_SIZE;
+    const playerRadius = 14;
+
+    // 2. Solid grid obstacles (stones)
+    const tx = Math.round(gx);
+    const ty = Math.round(gy);
+    if (tx >= 0 && tx < COLS && ty >= 0 && ty < ROWS) {
+      const tile = grid[ty][tx];
+      if (tile && tile.type === "stone") {
+        const tc = tileCenter(tx, ty);
+        if (Math.hypot(px - tc.x, py - tc.y) < playerRadius + 22) {
+          return false;
+        }
+      }
+    }
+
+    // 3. Decorative garden rocks
+    for (const r of GARDEN_ROCKS) {
+      const dx = (px - r.x) / (r.rx + playerRadius * 0.7);
+      const dy = (py - r.y) / (r.ry + playerRadius * 0.7);
+      if (dx * dx + dy * dy < 1) {
+        return false;
+      }
+    }
+
+    // 4. Locked bridges
+    for (const b of CRYSTAL_BRIDGES) {
+      if (!b.locked) continue;
+      if (
+        px > b.x - b.w / 2 - playerRadius &&
+        px < b.x + b.w / 2 + playerRadius &&
+        py > b.y - b.h / 2 - playerRadius &&
+        py < b.y + b.h / 2 + playerRadius
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   function updatePlayerMovement() {
     let ix = 0;
     let iy = 0;
@@ -834,8 +892,19 @@
     }
 
     if (Math.abs(playerVel.x) > 0.0005 || Math.abs(playerVel.y) > 0.0005) {
-      playerPos.x = Math.max(-0.8, Math.min(COLS - 0.2, playerPos.x + playerVel.x));
-      playerPos.y = Math.max(-0.6, Math.min(ROWS - 0.2, playerPos.y + playerVel.y));
+      const nextX = playerPos.x + playerVel.x;
+      if (canMoveTo(nextX, playerPos.y)) {
+        playerPos.x = nextX;
+      } else {
+        playerVel.x = 0;
+      }
+
+      const nextY = playerPos.y + playerVel.y;
+      if (canMoveTo(playerPos.x, nextY)) {
+        playerPos.y = nextY;
+      } else {
+        playerVel.y = 0;
+      }
 
       const gx = Math.round(playerPos.x);
       const gy = Math.round(playerPos.y);
