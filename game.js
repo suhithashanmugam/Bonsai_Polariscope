@@ -80,7 +80,7 @@
   // bud: { type: 'bud', targetAngle: 0|45|90|135 }
   const LEVELS = [
     {
-      name: "Level 1: First Sprout",
+      name: "Level 1: Zen Garden",
       pot: { x: 8, y: 5 },
       tiles: [
         { x: 1, y: 2, type: "emitter", dir: 0, angle: 0 },
