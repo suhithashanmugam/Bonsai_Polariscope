@@ -514,8 +514,8 @@
   ];
 
   const CRYSTAL_BRIDGES = [
-    { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)", locked: true },
-    { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false }
+    { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)", locked: true, activation: 0 },
+    { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false, activation: 1 }
   ];
 
   function drawGardenBackground() {
@@ -573,23 +573,33 @@
     const filtersAligned = alignedPolarizers > 0;
     const allFiltersAligned = totalPolarizers > 0 && alignedPolarizers === totalPolarizers;
 
-    // Unlock crystal bridges when all polariscope filters are aligned
+    // Activate crystal bridges when all polariscope filters are aligned
     if (allFiltersAligned) {
       for (const b of CRYSTAL_BRIDGES) {
-        if (b.locked) b.locked = false;
+        if (b.locked) {
+          b.locked = false;
+          playBloomSound();
+          const gx = (b.x - OFFSET_X) / TILE_SIZE - 0.5;
+          const gy = (b.y - OFFSET_Y) / TILE_SIZE - 0.5;
+          spawnPetals(gx, gy, "#64dfdf");
+        }
+        b.activation = Math.min(1, (b.activation ?? 0) + 0.04);
       }
     }
 
     // Crystal bridges spanning between terraces
     for (const b of CRYSTAL_BRIDGES) {
+      const act = b.locked ? 0 : (b.activation ?? 1);
+      const pulse = act > 0 ? 0.5 + 0.5 * Math.sin(animTime * 0.004) : 0;
+
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.rot);
-      ctx.shadowColor = b.edge;
-      ctx.shadowBlur = 12;
+      ctx.shadowColor = b.locked ? "rgba(244, 162, 97, 0.4)" : b.edge;
+      ctx.shadowBlur = b.locked ? 6 : 12 + pulse * 10 * act;
       ctx.fillStyle = b.locked ? "rgba(80, 90, 105, 0.45)" : b.col;
       ctx.strokeStyle = b.locked ? "rgba(244, 162, 97, 0.75)" : b.edge;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = b.locked ? 1.5 : 1.5 + 0.8 * act;
       ctx.beginPath();
       ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 6);
       ctx.fill();
