@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const levelNameEl = document.getElementById("level-name");
+  const scoreCounterEl = document.getElementById("score-counter");
   const movesCounterEl = document.getElementById("moves-counter");
   const budStatusEl = document.getElementById("bud-status");
   const winOverlay = document.getElementById("win-overlay");
@@ -67,6 +68,27 @@
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       setTimeout(() => playTone(f, 0.45, "sine", 0.08), i * 110);
     });
+  }
+
+  let lastStepSoundTime = 0;
+  function playStepSound() {
+    if (!soundEnabled || animTime - lastStepSoundTime < 260) return;
+    lastStepSoundTime = animTime;
+    playTone(180, 0.04, "sine", 0.025);
+  }
+
+  let musicStarted = false;
+  function startAmbientMusic() {
+    if (musicStarted) return;
+    musicStarted = true;
+    const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+    let step = 0;
+    setInterval(() => {
+      if (!soundEnabled || !document.hasFocus()) return;
+      const freq = pentatonic[(step * 2 + (step % 3)) % pentatonic.length];
+      playTone(freq, 1.4, "sine", 0.018);
+      step++;
+    }, 1800);
   }
 
   // --- Level Definitions ---
@@ -166,6 +188,7 @@
   let grid = [];
   let beams = [];
   let moves = 0;
+  let score = 0;
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
   let playerPos = { x: 0, y: 0 };
@@ -217,6 +240,7 @@
 
   function updateMoves() {
     movesCounterEl.textContent = `Moves: ${moves}`;
+    if (scoreCounterEl) scoreCounterEl.textContent = `Score: ${score}`;
   }
 
   function saveUndo() {
@@ -503,6 +527,8 @@
           if (isBloomed && !t.bloomed) {
             spawnPetals(x, y, POLARIZATION_COLORS[t.targetAngle]);
             playBloomSound();
+            score += 100;
+            updateMoves();
           }
           t.bloomed = isBloomed;
           if (isBloomed) bloomedBuds++;
@@ -1201,6 +1227,7 @@
       playerFacing.y += (iy / len - playerFacing.y) * 0.22;
       isWalking = true;
       walkPhase += 0.24;
+      playStepSound();
     } else {
       playerVel.x *= 0.72;
       playerVel.y *= 0.72;
@@ -1619,6 +1646,7 @@
   });
   document.getElementById("btn-play").addEventListener("click", () => {
     menuOverlay.classList.add("hidden");
+    startAmbientMusic();
   });
   document.getElementById("btn-instructions").addEventListener("click", () => {
     guideOverlay.classList.remove("hidden");
