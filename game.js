@@ -574,6 +574,11 @@
     { x: 205, y: 508, w: 14, h: 38, barrierColor: "cyan", active: true, phase: "cyan", colorT: 2, alpha: 1 }
   ];
 
+  const BRANCH_KNOTS = [
+    { baseX: 310, baseY: 505, rangeX: 45, rangeY: 0, speed: 0.0022, phase: 0, x: 310, y: 505 },
+    { baseX: canvas.width - 280, baseY: 480, rangeX: 0, rangeY: 36, speed: 0.0026, phase: 1.5, x: canvas.width - 280, y: 480 }
+  ];
+
   function syncBarriersToPhase() {
     for (const rb of RED_BARRIERS) {
       rb.active = rb.barrierColor !== gardenPhase;
@@ -1321,6 +1326,55 @@
     ctx.restore();
   }
 
+  function updateAndDrawBranchKnots() {
+    const px = OFFSET_X + (playerPos.x + 0.5) * TILE_SIZE;
+    const py = OFFSET_Y + (playerPos.y + 0.5) * TILE_SIZE;
+
+    for (const k of BRANCH_KNOTS) {
+      k.x = k.baseX + Math.sin(animTime * k.speed + k.phase) * k.rangeX;
+      k.y = k.baseY + Math.sin(animTime * k.speed + k.phase) * k.rangeY;
+
+      // Hazard collision with player
+      if (!levelWon && Math.hypot(px - k.x, py - k.y) < 26) {
+        playTone(220, 0.2, "sawtooth", 0.08);
+        spawnPetals(playerPos.x, playerPos.y, "#ff4d6d");
+        playerPos = { x: 0, y: 0 };
+        playerVel = { x: 0, y: 0 };
+        cursor = { x: 0, y: 0 };
+      }
+
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.rotate(animTime * 0.002 + k.phase);
+      ctx.shadowColor = "rgba(255, 77, 109, 0.65)";
+      ctx.shadowBlur = 10;
+
+      // Gnarled branch-knot body
+      ctx.fillStyle = "#3b241c";
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const r = i % 2 === 0 ? 15 : 10;
+        const vx = Math.cos(a) * r;
+        const vy = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing hazard core
+      ctx.fillStyle = "#ff4d6d";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawInteractPrompt() {
     const target = getInteractTarget();
     if (!target || levelWon) return;
@@ -1435,6 +1489,7 @@
     drawGrid();
     drawBeams();
     drawTiles();
+    updateAndDrawBranchKnots();
     drawPlayerCharacter();
     drawInteractPrompt();
     drawTutorialBanner();
