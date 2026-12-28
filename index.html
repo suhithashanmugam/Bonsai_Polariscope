@@ -20,10 +20,12 @@
       <div class="hud-controls">
         <div class="level-badge">
           <span id="level-name">Level 1: Zen Garden</span>
+          <span id="lives-counter" class="moves">Lives: ♥♥♥</span>
           <span id="score-counter" class="moves">Score: 0</span>
           <span id="moves-counter" class="moves">Moves: 0</span>
         </div>
         <div class="btn-group">
+          <button id="btn-pause" class="btn" title="Pause (P)">⏸</button>
           <button id="btn-menu" class="btn" title="Main Menu">Menu</button>
           <button id="btn-prev" class="btn" title="Previous Level">◀</button>
           <button id="btn-next" class="btn" title="Next Level">▶</button>
@@ -66,6 +68,31 @@
           </div>
           <div class="modal-actions">
             <button id="btn-close-settings" class="btn btn-accent">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="bloom-emblem">⏸</div>
+          <h2>Garden Paused</h2>
+          <p>Take a breath. The bonsai awaits your return.</p>
+          <div class="modal-actions">
+            <button id="btn-resume" class="btn btn-accent">Resume</button>
+            <button id="btn-pause-restart" class="btn">Restart</button>
+            <button id="btn-pause-menu" class="btn">Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameover-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="bloom-emblem" style="color: #ff4d6d;">✿</div>
+          <h2>Garden Overwhelmed</h2>
+          <p>The thorny branch-knots depleted your spirit. Try again!</p>
+          <div class="modal-actions">
+            <button id="btn-gameover-restart" class="btn btn-accent">Restart Level</button>
+            <button id="btn-gameover-menu" class="btn">Main Menu</button>
           </div>
         </div>
       </div>

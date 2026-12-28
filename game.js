@@ -3,9 +3,12 @@
   const ctx = canvas.getContext("2d");
 
   const levelNameEl = document.getElementById("level-name");
+  const livesCounterEl = document.getElementById("lives-counter");
   const scoreCounterEl = document.getElementById("score-counter");
   const movesCounterEl = document.getElementById("moves-counter");
   const budStatusEl = document.getElementById("bud-status");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
   const winOverlay = document.getElementById("win-overlay");
   const winTitleEl = document.getElementById("win-title");
   const winSubtitleEl = document.getElementById("win-subtitle");
@@ -189,6 +192,9 @@
   let beams = [];
   let moves = 0;
   let score = 0;
+  let lives = 3;
+  let isPaused = false;
+  let isGameOver = false;
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
   let playerPos = { x: 0, y: 0 };
@@ -224,6 +230,9 @@
       grid[t.y][t.x] = { ...t, litAngle: null, bloomed: false, visualAngle: t.angle ?? 0 };
     }
     moves = 0;
+    lives = 3;
+    isPaused = false;
+    isGameOver = false;
     undoStack = [];
     levelWon = false;
     tutorialStep = 0;
@@ -232,6 +241,8 @@
     CRYSTAL_BRIDGES[2].locked = true;
     CRYSTAL_BRIDGES[2].activation = 0;
     syncBarriersToPhase();
+    pauseOverlay.classList.add("hidden");
+    gameoverOverlay.classList.add("hidden");
     winOverlay.classList.add("hidden");
     levelNameEl.textContent = lvl.name;
     updateMoves();
@@ -241,6 +252,7 @@
   function updateMoves() {
     movesCounterEl.textContent = `Moves: ${moves}`;
     if (scoreCounterEl) scoreCounterEl.textContent = `Score: ${score}`;
+    if (livesCounterEl) livesCounterEl.textContent = `Lives: ${"♥".repeat(Math.max(0, lives))}`;
   }
 
   function saveUndo() {
@@ -1209,6 +1221,7 @@
   }
 
   function updatePlayerMovement() {
+    if (isPaused || isGameOver) return;
     let ix = 0;
     let iy = 0;
     if (keysPressed.has("ArrowUp") || keysPressed.has("w") || keysPressed.has("W")) iy -= 1;
@@ -1363,13 +1376,19 @@
       k.y = k.baseY + Math.sin(animTime * k.speed + k.phase) * k.rangeY;
 
       // Hazard collision with player
-      if (!levelWon && Math.hypot(px - k.x, py - k.y) < 26) {
+      if (!levelWon && !isPaused && !isGameOver && Math.hypot(px - k.x, py - k.y) < 26) {
         playTone(220, 0.2, "sawtooth", 0.08);
         spawnPetals(playerPos.x, playerPos.y, "#ff4d6d");
         hazardFlash = 1;
+        lives--;
+        updateMoves();
         playerPos = { x: 0, y: 0 };
         playerVel = { x: 0, y: 0 };
         cursor = { x: 0, y: 0 };
+        if (lives <= 0) {
+          isGameOver = true;
+          gameoverOverlay.classList.remove("hidden");
+        }
       }
 
       ctx.save();
@@ -1588,6 +1607,14 @@
       case "Z":
         undo();
         break;
+      case "p":
+      case "P":
+      case "Escape":
+        if (!levelWon && !isGameOver && menuOverlay.classList.contains("hidden")) {
+          isPaused = !isPaused;
+          pauseOverlay.classList.toggle("hidden", !isPaused);
+        }
+        break;
       case "r":
       case "R":
         loadLevel(currentLevelIdx);
@@ -1640,6 +1667,28 @@
       showGrid = settingGrid.checked;
     });
   }
+
+  document.getElementById("btn-pause").addEventListener("click", () => {
+    if (levelWon || isGameOver) return;
+    isPaused = !isPaused;
+    pauseOverlay.classList.toggle("hidden", !isPaused);
+  });
+  document.getElementById("btn-resume").addEventListener("click", () => {
+    isPaused = false;
+    pauseOverlay.classList.add("hidden");
+  });
+  document.getElementById("btn-pause-restart").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-pause-menu").addEventListener("click", () => {
+    isPaused = false;
+    pauseOverlay.classList.add("hidden");
+    menuOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-gameover-restart").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-gameover-menu").addEventListener("click", () => {
+    isGameOver = false;
+    gameoverOverlay.classList.add("hidden");
+    menuOverlay.classList.remove("hidden");
+  });
 
   document.getElementById("btn-menu").addEventListener("click", () => {
     menuOverlay.classList.remove("hidden");
