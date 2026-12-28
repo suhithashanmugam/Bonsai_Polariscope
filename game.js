@@ -128,61 +128,6 @@
         { x: 2, y: 4, type: "bud", targetAngle: 90 },
         { x: 6, y: 3, type: "stone" }
       ]
-    },
-    {
-      name: "Level 3: The Waveplate",
-      pot: { x: 8, y: 5 },
-      tiles: [
-        { x: 1, y: 3, type: "emitter", dir: 0, angle: 0 },
-        { x: 3, y: 3, type: "waveplate", shift: 45 },
-        { x: 5, y: 3, type: "polarizer", angle: 135 },
-        { x: 7, y: 3, type: "mirror", slash: "\\" },
-        { x: 7, y: 1, type: "bud", targetAngle: 90 }
-      ]
-    },
-    {
-      name: "Level 4: Split Canopy",
-      pot: { x: 5, y: 5 },
-      tiles: [
-        { x: 1, y: 2, type: "emitter", dir: 0, angle: 90 },
-        { x: 4, y: 2, type: "splitter", dir: 0 },
-        { x: 6, y: 2, type: "canopy", pruned: false },
-        { x: 8, y: 2, type: "bud", targetAngle: 90 },
-        { x: 4, y: 4, type: "waveplate", shift: 45 },
-        { x: 4, y: 5, type: "stone" },
-        { x: 6, y: 4, type: "mirror", slash: "/" },
-        { x: 2, y: 4, type: "bud", targetAngle: 135 }
-      ]
-    },
-    {
-      name: "Level 5: Birefringent Roots",
-      pot: { x: 8, y: 5 },
-      tiles: [
-        { x: 1, y: 1, type: "emitter", dir: 1, angle: 0 },
-        { x: 1, y: 4, type: "mirror", slash: "/" },
-        { x: 3, y: 4, type: "waveplate", shift: 45 },
-        { x: 5, y: 4, type: "splitter", dir: 0 },
-        { x: 8, y: 4, type: "bud", targetAngle: 45 },
-        { x: 5, y: 2, type: "polarizer", angle: 90 },
-        { x: 5, y: 1, type: "bud", targetAngle: 90 },
-        { x: 3, y: 2, type: "stone" }
-      ]
-    },
-    {
-      name: "Level 6: Master's Polariscope",
-      pot: { x: 8, y: 5 },
-      tiles: [
-        { x: 0, y: 2, type: "emitter", dir: 0, angle: 0 },
-        { x: 2, y: 2, type: "splitter", dir: 0 },
-        { x: 2, y: 4, type: "waveplate", shift: 45 },
-        { x: 5, y: 4, type: "mirror", slash: "/" },
-        { x: 5, y: 1, type: "polarizer", angle: 0 },
-        { x: 8, y: 1, type: "bud", targetAngle: 45 },
-        { x: 5, y: 2, type: "waveplate", shift: 45 },
-        { x: 7, y: 2, type: "polarizer", angle: 135 },
-        { x: 8, y: 2, type: "bud", targetAngle: 135 },
-        { x: 4, y: 3, type: "stone" }
-      ]
     }
   ];
 
