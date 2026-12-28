@@ -225,6 +225,49 @@
     recomputeOptics();
   }
 
+  function interact() {
+    if (levelWon) return;
+
+    const px = OFFSET_X + (playerPos.x + 0.5) * TILE_SIZE;
+    const py = OFFSET_Y + (playerPos.y + 0.5) * TILE_SIZE;
+
+    // 1. Check nearby locked crystal bridges
+    for (const b of CRYSTAL_BRIDGES) {
+      if (b.locked && Math.hypot(px - b.x, py - b.y) < 75) {
+        b.locked = false;
+        playBloomSound();
+        const gx = (b.x - OFFSET_X) / TILE_SIZE - 0.5;
+        const gy = (b.y - OFFSET_Y) / TILE_SIZE - 0.5;
+        spawnPetals(gx, gy, "#64dfdf");
+        return;
+      }
+    }
+
+    // 2. Check rotatable polariscope device / puzzle object at cursor
+    const tile = grid[cursor.y]?.[cursor.x];
+    if (isRotatable(tile)) {
+      rotateTile(cursor.x, cursor.y);
+    }
+  }
+
+  function getInteractTarget() {
+    const px = OFFSET_X + (playerPos.x + 0.5) * TILE_SIZE;
+    const py = OFFSET_Y + (playerPos.y + 0.5) * TILE_SIZE;
+
+    for (const b of CRYSTAL_BRIDGES) {
+      if (b.locked && Math.hypot(px - b.x, py - b.y) < 75) {
+        return { x: b.x, y: b.y - 24, label: "Unlock [E]" };
+      }
+    }
+
+    const tile = grid[cursor.y]?.[cursor.x];
+    if (isRotatable(tile)) {
+      const tc = tileCenter(cursor.x, cursor.y);
+      return { x: tc.x, y: tc.y - 34, label: "Rotate [E]" };
+    }
+    return null;
+  }
+
   function isRotatable(tile) {
     if (!tile || tile.locked) return false;
     return ["polarizer", "waveplate", "mirror", "splitter"].includes(tile.type);
@@ -1010,6 +1053,31 @@
     ctx.restore();
   }
 
+  function drawInteractPrompt() {
+    const target = getInteractTarget();
+    if (!target || levelWon) return;
+
+    ctx.save();
+    ctx.font = "bold 11px sans-serif";
+    const textW = ctx.measureText(target.label).width;
+    const pw = textW + 14;
+    const ph = 20;
+
+    ctx.fillStyle = "rgba(14, 19, 24, 0.88)";
+    ctx.strokeStyle = "rgba(100, 223, 223, 0.65)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(target.x - pw / 2, target.y - ph / 2, pw, ph, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e8edf2";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(target.label, target.x, target.y);
+    ctx.restore();
+  }
+
   function updateAndDrawParticles() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -1054,6 +1122,7 @@
     drawBeams();
     drawTiles();
     drawPlayerCharacter();
+    drawInteractPrompt();
     updateAndDrawParticles();
 
     requestAnimationFrame(render);
@@ -1094,7 +1163,7 @@
       case "e":
       case "E":
         e.preventDefault();
-        rotateTile(cursor.x, cursor.y);
+        interact();
         break;
       case "z":
       case "Z":
