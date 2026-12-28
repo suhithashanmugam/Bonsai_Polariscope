@@ -162,6 +162,10 @@
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
   let playerPos = { x: 0, y: 0 };
+  let playerVel = { x: 0, y: 0 };
+  let playerFacing = { x: 0, y: 1 };
+  let walkPhase = 0;
+  let isWalking = false;
   let keysPressed = new Set();
   let particles = [];
   let fireflies = Array.from({ length: 22 }, () => ({
@@ -804,18 +808,34 @@
   }
 
   function updatePlayerMovement() {
-    let vx = 0;
-    let vy = 0;
-    if (keysPressed.has("ArrowUp") || keysPressed.has("w") || keysPressed.has("W")) vy -= 1;
-    if (keysPressed.has("ArrowDown") || keysPressed.has("s") || keysPressed.has("S")) vy += 1;
-    if (keysPressed.has("ArrowLeft") || keysPressed.has("a") || keysPressed.has("A")) vx -= 1;
-    if (keysPressed.has("ArrowRight") || keysPressed.has("d") || keysPressed.has("D")) vx += 1;
+    let ix = 0;
+    let iy = 0;
+    if (keysPressed.has("ArrowUp") || keysPressed.has("w") || keysPressed.has("W")) iy -= 1;
+    if (keysPressed.has("ArrowDown") || keysPressed.has("s") || keysPressed.has("S")) iy += 1;
+    if (keysPressed.has("ArrowLeft") || keysPressed.has("a") || keysPressed.has("A")) ix -= 1;
+    if (keysPressed.has("ArrowRight") || keysPressed.has("d") || keysPressed.has("D")) ix += 1;
 
-    if (vx !== 0 || vy !== 0) {
-      const len = Math.hypot(vx, vy);
-      const speed = 0.065; // smooth continuous movement in grid units per frame
-      playerPos.x = Math.max(-0.8, Math.min(COLS - 0.2, playerPos.x + (vx / len) * speed));
-      playerPos.y = Math.max(-0.6, Math.min(ROWS - 0.2, playerPos.y + (vy / len) * speed));
+    if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy);
+      const speed = 0.068;
+      const targetVx = (ix / len) * speed;
+      const targetVy = (iy / len) * speed;
+      playerVel.x += (targetVx - playerVel.x) * 0.25;
+      playerVel.y += (targetVy - playerVel.y) * 0.25;
+      playerFacing.x += (ix / len - playerFacing.x) * 0.22;
+      playerFacing.y += (iy / len - playerFacing.y) * 0.22;
+      isWalking = true;
+      walkPhase += 0.24;
+    } else {
+      playerVel.x *= 0.72;
+      playerVel.y *= 0.72;
+      isWalking = Math.hypot(playerVel.x, playerVel.y) > 0.005;
+      if (isWalking) walkPhase += 0.14;
+    }
+
+    if (Math.abs(playerVel.x) > 0.0005 || Math.abs(playerVel.y) > 0.0005) {
+      playerPos.x = Math.max(-0.8, Math.min(COLS - 0.2, playerPos.x + playerVel.x));
+      playerPos.y = Math.max(-0.6, Math.min(ROWS - 0.2, playerPos.y + playerVel.y));
 
       const gx = Math.round(playerPos.x);
       const gy = Math.round(playerPos.y);
@@ -829,17 +849,31 @@
     updatePlayerMovement();
 
     const c = tileCenter(playerPos.x, playerPos.y);
-    const bob = Math.sin(animTime * 0.005) * 2.5;
+    const stride = isWalking ? Math.abs(Math.sin(walkPhase)) * 3.5 : 0;
+    const idleBob = isWalking ? 0 : Math.sin(animTime * 0.004) * 1.8;
+    const tilt = isWalking ? Math.sin(walkPhase) * 0.08 : 0;
     const px = c.x;
-    const py = c.y - 6 + bob;
+    const py = c.y - 6 - stride + idleBob;
 
     ctx.save();
 
-    // Soft ground shadow
+    // Soft ground shadow (scales slightly with stride)
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y + 18, 15, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x, c.y + 18, 15 - stride * 0.4, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Alternating stepping feet
+    const leftFootY = c.y + 16 - (isWalking ? Math.max(0, Math.sin(walkPhase)) * 4 : 0);
+    const rightFootY = c.y + 16 - (isWalking ? Math.max(0, -Math.sin(walkPhase)) * 4 : 0);
+    ctx.fillStyle = "#1b3b36";
+    ctx.beginPath();
+    ctx.ellipse(px - 4.5, leftFootY, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + 4.5, rightFootY, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(px, py);
+    ctx.rotate(tilt);
 
     // Subtle spirit aura
     ctx.shadowColor = "rgba(100, 223, 223, 0.6)";
@@ -850,9 +884,9 @@
     ctx.strokeStyle = "#8ce0d0";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(px - 11, py + 18);
-    ctx.quadraticCurveTo(px - 9, py + 2, px, py);
-    ctx.quadraticCurveTo(px + 9, py + 2, px + 11, py + 18);
+    ctx.moveTo(-11, 18);
+    ctx.quadraticCurveTo(-9, 2, 0, 0);
+    ctx.quadraticCurveTo(9, 2, 11, 18);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -861,34 +895,38 @@
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#fce7d2";
     ctx.beginPath();
-    ctx.arc(px, py - 3, 7.5, 0, Math.PI * 2);
+    ctx.arc(0, -3, 7.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Expressive eyes
-    ctx.fillStyle = "#1d2d35";
-    ctx.beginPath();
-    ctx.arc(px - 2.5, py - 3, 1.3, 0, Math.PI * 2);
-    ctx.arc(px + 2.5, py - 3, 1.3, 0, Math.PI * 2);
-    ctx.fill();
+    // Directional eyes
+    const eyeOffsetX = playerFacing.x * 2.2;
+    const eyeOffsetY = playerFacing.y * 1.4;
+    if (playerFacing.y > -0.65) {
+      ctx.fillStyle = "#1d2d35";
+      ctx.beginPath();
+      ctx.arc(-2.4 + eyeOffsetX, -3 + eyeOffsetY, 1.3, 0, Math.PI * 2);
+      ctx.arc(2.4 + eyeOffsetX, -3 + eyeOffsetY, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Wide lotus-leaf / bamboo hat
     ctx.fillStyle = "#3d8b6b";
     ctx.strokeStyle = "#a3e4c6";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(px, py - 9, 15, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -9, 15, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Tiny sakura blossom on hat
     ctx.fillStyle = "#ff7eb6";
     ctx.beginPath();
-    ctx.arc(px + 6, py - 12, 3, 0, Math.PI * 2);
+    ctx.arc(6, -12, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Floating Polariscope Crystal Lantern
-    const lx = px + 14;
-    const ly = py + 4 + Math.sin(animTime * 0.007) * 2;
+    // Floating Polariscope Crystal Lantern (follows facing direction)
+    const lx = 13 + playerFacing.x * 3;
+    const ly = 4 + playerFacing.y * 2 + Math.sin(animTime * 0.007) * 2;
     ctx.shadowColor = "#f4a261";
     ctx.shadowBlur = 10;
     ctx.fillStyle = "#f4a261";
