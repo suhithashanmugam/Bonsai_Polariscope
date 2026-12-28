@@ -976,6 +976,24 @@
             ctx.stroke();
           }
 
+          // Visual feedback ring for correct (aligned) vs incorrect (crossed) alignment
+          if (t.crossed) {
+            ctx.strokeStyle = "rgba(255, 77, 109, 0.85)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-7, -7);
+            ctx.lineTo(7, 7);
+            ctx.moveTo(7, -7);
+            ctx.lineTo(-7, 7);
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = "rgba(82, 183, 136, 0.65)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 29, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
           // Hidden stress lines revealed around active polarizers
           ctx.rotate((-t.visualAngle * Math.PI) / 180);
           const stressAlpha = t.crossed ? 0.12 : 0.42;
