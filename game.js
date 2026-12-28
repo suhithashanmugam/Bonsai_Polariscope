@@ -244,22 +244,24 @@
       }
     }
 
-    // 2. Check nearby red/amber pathway barriers
+    // 2. Check nearby red/amber/cyan pathway barriers
     for (const rb of RED_BARRIERS) {
       if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
+        const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
+        const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
         if (rb.phase === "red") {
           rb.phase = "amber";
           playTone(520, 0.12, "sine", 0.08);
-          const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
-          const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
           spawnPetals(gx, gy, "#f4a261");
         } else if (rb.phase === "amber") {
+          rb.phase = "cyan";
+          playTone(620, 0.12, "sine", 0.08);
+          spawnPetals(gx, gy, "#64dfdf");
+        } else if (rb.phase === "cyan") {
           rb.phase = "open";
           rb.active = false;
-          playTone(660, 0.14, "sine", 0.08);
-          const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
-          const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
-          spawnPetals(gx, gy, "#f4a261");
+          playTone(760, 0.15, "sine", 0.08);
+          spawnPetals(gx, gy, "#64dfdf");
         }
         return;
       }
@@ -300,7 +302,12 @@
 
     for (const rb of RED_BARRIERS) {
       if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
-        const label = rb.phase === "red" ? "Phase to Amber [E]" : "Lower Barrier [E]";
+        const label =
+          rb.phase === "red"
+            ? "Phase to Amber [E]"
+            : rb.phase === "amber"
+              ? "Phase to Cyan [E]"
+              : "Lower Barrier [E]";
         return { x: rb.x, y: rb.y - 28, label };
       }
     }
@@ -694,17 +701,26 @@
       ctx.restore();
     }
 
-    // Red -> Amber colour barriers on garden pathways with smooth transitions
+    // Red -> Amber -> Cyan colour barriers on garden pathways with smooth transitions
     for (const rb of RED_BARRIERS) {
-      const targetT = rb.phase === "red" ? 0 : 1;
+      const targetT = rb.phase === "red" ? 0 : rb.phase === "amber" ? 1 : 2;
       rb.colorT += (targetT - rb.colorT) * 0.1;
       const targetAlpha = rb.active ? 1 : 0;
       rb.alpha += (targetAlpha - rb.alpha) * 0.12;
       if (rb.alpha < 0.02) continue;
 
-      const r = Math.round(255 + (244 - 255) * rb.colorT);
-      const g = Math.round(77 + (162 - 77) * rb.colorT);
-      const b = Math.round(109 + (97 - 109) * rb.colorT);
+      let r, g, b;
+      if (rb.colorT <= 1) {
+        const t = rb.colorT;
+        r = Math.round(255 + (244 - 255) * t);
+        g = Math.round(77 + (162 - 77) * t);
+        b = Math.round(109 + (97 - 109) * t);
+      } else {
+        const t = rb.colorT - 1;
+        r = Math.round(244 + (100 - 244) * t);
+        g = Math.round(162 + (223 - 162) * t);
+        b = Math.round(97 + (223 - 97) * t);
+      }
       const strokeCol = `rgba(${r}, ${g}, ${b}, ${rb.alpha.toFixed(2)})`;
       const fillCol = `rgba(${r}, ${g}, ${b}, ${(0.35 * rb.alpha).toFixed(2)})`;
 
@@ -718,6 +734,12 @@
       ctx.roundRect(rb.x - rb.w / 2, rb.y - rb.h / 2, rb.w, rb.h, 5);
       ctx.fill();
       ctx.stroke();
+
+      // Inner phase core dot for clear visual feedback
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, 3, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
