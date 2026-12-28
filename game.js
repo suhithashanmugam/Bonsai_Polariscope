@@ -180,6 +180,7 @@
   let levelWon = false;
   let animTime = 0;
   let gardenPhase = "red"; // "red" | "amber" | "cyan"
+  let tutorialStep = 0; // 0: Move, 1: Rotate, 2: Align Stress Lines, 3: Bridge Activated
 
   function cloneTiles(tiles) {
     return tiles.map(t => ({ ...t }));
@@ -195,6 +196,7 @@
     moves = 0;
     undoStack = [];
     levelWon = false;
+    tutorialStep = 0;
     winOverlay.classList.add("hidden");
     levelNameEl.textContent = lvl.name;
     updateMoves();
@@ -1332,6 +1334,52 @@
     ctx.restore();
   }
 
+  function drawTutorialBanner() {
+    if (currentLevelIdx !== 0 || levelWon) return;
+
+    // Advance tutorial steps based on player actions
+    if (tutorialStep === 0 && isWalking) {
+      tutorialStep = 1;
+    } else if (tutorialStep === 1 && moves > 0) {
+      tutorialStep = 2;
+    } else if (tutorialStep === 2) {
+      const p = grid[2]?.[4];
+      if (p && p.type === "polarizer" && !p.crossed) {
+        tutorialStep = 3;
+      }
+    }
+
+    const messages = [
+      "Step 1/4: Move around the garden using WASD or Arrow keys.",
+      "Step 2/4: Stand on or click the Polarizer lens and press E / Space to rotate it.",
+      "Step 3/4: Rotate the Polarizer to 0° to align the hidden stress lines.",
+      "Step 4/4: Crystal Bridge activated! The bonsai bud is awakening."
+    ];
+    const text = messages[tutorialStep];
+    if (!text) return;
+
+    ctx.save();
+    ctx.font = "600 13px sans-serif";
+    const w = ctx.measureText(text).width + 32;
+    const h = 32;
+    const x = (canvas.width - w) / 2;
+    const y = 14;
+
+    ctx.fillStyle = "rgba(14, 19, 24, 0.88)";
+    ctx.strokeStyle = "rgba(100, 223, 223, 0.55)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e8edf2";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, canvas.width / 2, y + h / 2);
+    ctx.restore();
+  }
+
   function updateAndDrawParticles() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -1377,6 +1425,7 @@
     drawTiles();
     drawPlayerCharacter();
     drawInteractPrompt();
+    drawTutorialBanner();
     updateAndDrawParticles();
 
     requestAnimationFrame(render);
