@@ -558,6 +558,17 @@
       ctx.stroke();
     }
 
+    // Check if polariscope filters are aligned (any active polarizer not crossed)
+    let filtersAligned = false;
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[y]?.[x];
+        if (t && t.type === "polarizer" && !t.crossed) {
+          filtersAligned = true;
+        }
+      }
+    }
+
     // Crystal bridges spanning between terraces
     for (const b of CRYSTAL_BRIDGES) {
       ctx.save();
@@ -572,6 +583,27 @@
       ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 6);
       ctx.fill();
       ctx.stroke();
+
+      // Glowing stress lines inside transparent crystal bridges when filters are aligned
+      if (filtersAligned) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-b.w / 2 + 2, -b.h / 2 + 2, b.w - 4, b.h - 4, 4);
+        ctx.clip();
+
+        ctx.shadowColor = "#64dfdf";
+        ctx.shadowBlur = 8;
+        ctx.lineWidth = 1.5;
+        for (let s = -1; s <= 1; s++) {
+          ctx.strokeStyle = s === 0 ? "rgba(255, 126, 182, 0.85)" : "rgba(100, 223, 223, 0.85)";
+          ctx.beginPath();
+          ctx.moveTo(-b.w / 2, s * 4);
+          ctx.bezierCurveTo(-b.w / 6, s * 4 - 5, b.w / 6, s * 4 + 5, b.w / 2, s * 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       if (b.locked) {
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#f4a261";
