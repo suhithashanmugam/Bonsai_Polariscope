@@ -187,6 +187,7 @@
   let animTime = 0;
   let gardenPhase = "red"; // "red" | "amber" | "cyan"
   let tutorialStep = 0; // 0: Move, 1: Rotate, 2: Align Stress Lines, 3: Bridge Activated
+  let hazardFlash = 0;
 
   function cloneTiles(tiles) {
     return tiles.map(t => ({ ...t }));
@@ -1338,6 +1339,7 @@
       if (!levelWon && Math.hypot(px - k.x, py - k.y) < 26) {
         playTone(220, 0.2, "sawtooth", 0.08);
         spawnPetals(playerPos.x, playerPos.y, "#ff4d6d");
+        hazardFlash = 1;
         playerPos = { x: 0, y: 0 };
         playerVel = { x: 0, y: 0 };
         cursor = { x: 0, y: 0 };
@@ -1494,6 +1496,15 @@
     drawInteractPrompt();
     drawTutorialBanner();
     updateAndDrawParticles();
+
+    if (hazardFlash > 0.01) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 77, 109, ${(hazardFlash * 0.65).toFixed(2)})`;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+      ctx.restore();
+      hazardFlash *= 0.88;
+    }
 
     requestAnimationFrame(render);
   }
