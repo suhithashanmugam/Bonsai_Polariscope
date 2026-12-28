@@ -244,14 +244,23 @@
       }
     }
 
-    // 2. Check nearby red pathway barriers
+    // 2. Check nearby red/amber pathway barriers
     for (const rb of RED_BARRIERS) {
       if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
-        rb.active = false;
-        playTone(440, 0.14, "sine", 0.08);
-        const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
-        const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
-        spawnPetals(gx, gy, "#ff4d6d");
+        if (rb.phase === "red") {
+          rb.phase = "amber";
+          playTone(520, 0.12, "sine", 0.08);
+          const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
+          const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
+          spawnPetals(gx, gy, "#f4a261");
+        } else if (rb.phase === "amber") {
+          rb.phase = "open";
+          rb.active = false;
+          playTone(660, 0.14, "sine", 0.08);
+          const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
+          const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
+          spawnPetals(gx, gy, "#f4a261");
+        }
         return;
       }
     }
@@ -291,7 +300,8 @@
 
     for (const rb of RED_BARRIERS) {
       if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
-        return { x: rb.x, y: rb.y - 28, label: "Lower Barrier [E]" };
+        const label = rb.phase === "red" ? "Phase to Amber [E]" : "Lower Barrier [E]";
+        return { x: rb.x, y: rb.y - 28, label };
       }
     }
 
@@ -537,8 +547,8 @@
   ];
 
   const RED_BARRIERS = [
-    { x: 140, y: 514, w: 14, h: 38, active: true },
-    { x: canvas.width - 182, y: 528, w: 14, h: 38, active: true }
+    { x: 140, y: 514, w: 14, h: 38, active: true, phase: "red", colorT: 0, alpha: 1 },
+    { x: canvas.width - 182, y: 528, w: 14, h: 38, active: true, phase: "red", colorT: 0, alpha: 1 }
   ];
 
   function drawGardenBackground() {
@@ -684,14 +694,25 @@
       ctx.restore();
     }
 
-    // Red colour barriers on garden pathways
+    // Red -> Amber colour barriers on garden pathways with smooth transitions
     for (const rb of RED_BARRIERS) {
-      if (!rb.active) continue;
+      const targetT = rb.phase === "red" ? 0 : 1;
+      rb.colorT += (targetT - rb.colorT) * 0.1;
+      const targetAlpha = rb.active ? 1 : 0;
+      rb.alpha += (targetAlpha - rb.alpha) * 0.12;
+      if (rb.alpha < 0.02) continue;
+
+      const r = Math.round(255 + (244 - 255) * rb.colorT);
+      const g = Math.round(77 + (162 - 77) * rb.colorT);
+      const b = Math.round(109 + (97 - 109) * rb.colorT);
+      const strokeCol = `rgba(${r}, ${g}, ${b}, ${rb.alpha.toFixed(2)})`;
+      const fillCol = `rgba(${r}, ${g}, ${b}, ${(0.35 * rb.alpha).toFixed(2)})`;
+
       ctx.save();
-      ctx.shadowColor = "#ff4d6d";
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = "rgba(255, 77, 109, 0.35)";
-      ctx.strokeStyle = "#ff4d6d";
+      ctx.shadowColor = strokeCol;
+      ctx.shadowBlur = 14 * rb.alpha;
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = strokeCol;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(rb.x - rb.w / 2, rb.y - rb.h / 2, rb.w, rb.h, 5);
