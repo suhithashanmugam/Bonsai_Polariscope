@@ -115,6 +115,7 @@
       tiles: [
         { x: 1, y: 2, type: "emitter", dir: 0, angle: 90 },
         { x: 4, y: 2, type: "splitter", dir: 0 },
+        { x: 6, y: 2, type: "canopy", pruned: false },
         { x: 8, y: 2, type: "bud", targetAngle: 90 },
         { x: 4, y: 4, type: "waveplate", shift: 45 },
         { x: 4, y: 5, type: "stone" },
@@ -243,11 +244,27 @@
       }
     }
 
-    // 2. Check rotatable polariscope device / puzzle object at cursor
+    // 2. Check rotatable polariscope device / canopy / puzzle object at cursor
     const tile = grid[cursor.y]?.[cursor.x];
+    if (tile && tile.type === "canopy" && !tile.pruned) {
+      pruneCanopy(cursor.x, cursor.y);
+      return;
+    }
     if (isRotatable(tile)) {
       rotateTile(cursor.x, cursor.y);
     }
+  }
+
+  function pruneCanopy(x, y) {
+    const tile = grid[y]?.[x];
+    if (!tile || tile.type !== "canopy" || tile.pruned) return;
+    saveUndo();
+    tile.pruned = true;
+    moves++;
+    updateMoves();
+    playTone(680, 0.08, "triangle", 0.07);
+    spawnPetals(x, y, "#52b788");
+    recomputeOptics();
   }
 
   function getInteractTarget() {
@@ -261,6 +278,10 @@
     }
 
     const tile = grid[cursor.y]?.[cursor.x];
+    if (tile && tile.type === "canopy" && !tile.pruned) {
+      const tc = tileCenter(cursor.x, cursor.y);
+      return { x: tc.x, y: tc.y - 34, label: "Prune [E]" };
+    }
     if (isRotatable(tile)) {
       const tc = tileCenter(cursor.x, cursor.y);
       return { x: tc.x, y: tc.y - 34, label: "Rotate [E]" };
@@ -351,6 +372,15 @@
           break;
         }
 
+        if (tile.type === "canopy") {
+          if (!tile.pruned) {
+            break; // Overgrown canopy blocks light until pruned
+          }
+          cx += DX[ray.dir];
+          cy += DY[ray.dir];
+          continue;
+        }
+
         if (tile.type === "bud") {
           tile.litAngle = ray.angle;
           break;
@@ -360,8 +390,10 @@
           const diff = Math.abs(ray.angle - tile.angle);
           if (diff === 90) {
             // Crossed polarizer blocks light
+            tile.crossed = true;
             break;
           }
+          tile.crossed = false;
           queue.push({ x: cx, y: cy, dir: ray.dir, angle: tile.angle });
           break;
         }
@@ -765,11 +797,18 @@
           ctx.fill();
         } else if (t.type === "polarizer") {
           const col = POLARIZATION_COLORS[t.angle];
-          ctx.fillStyle = "rgba(30, 42, 54, 0.9)";
+          // Outer graduated polariscope ring
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 27, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = t.crossed ? "rgba(20, 24, 30, 0.95)" : "rgba(30, 42, 54, 0.9)";
           ctx.strokeStyle = col;
           ctx.lineWidth = 2.5;
           ctx.beginPath();
-          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
@@ -779,9 +818,29 @@
           ctx.lineWidth = 2;
           for (let offset = -10; offset <= 10; offset += 10) {
             ctx.beginPath();
-            ctx.moveTo(-16, offset);
-            ctx.lineTo(16, offset);
+            ctx.moveTo(-15, offset);
+            ctx.lineTo(15, offset);
             ctx.stroke();
+          }
+        } else if (t.type === "canopy") {
+          if (!t.pruned) {
+            ctx.fillStyle = "#1f4d36";
+            ctx.strokeStyle = "#52b788";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(-8, -4, 14, 0, Math.PI * 2);
+            ctx.arc(8, -2, 13, 0, Math.PI * 2);
+            ctx.arc(0, 7, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = "rgba(82, 183, 136, 0.35)";
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
           }
         } else if (t.type === "waveplate") {
           ctx.fillStyle = "rgba(40, 32, 58, 0.9)";
@@ -1141,7 +1200,12 @@
     if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
       cursor = { x: gx, y: gy };
       playerPos = { x: gx, y: gy };
-      rotateTile(gx, gy);
+      const clicked = grid[gy]?.[gx];
+      if (clicked && clicked.type === "canopy" && !clicked.pruned) {
+        pruneCanopy(gx, gy);
+      } else {
+        rotateTile(gx, gy);
+      }
     }
   });
 
