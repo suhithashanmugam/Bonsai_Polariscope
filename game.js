@@ -427,35 +427,78 @@
   function drawGardenBackground() {
     ctx.save();
 
-    // Soft moss-green terraces around the perimeter
-    ctx.fillStyle = "rgba(22, 46, 36, 0.55)";
-    ctx.beginPath();
-    ctx.ellipse(120, canvas.height - 40, 220, 95, -0.1, 0, Math.PI * 2);
-    ctx.fill();
+    // Multi-terrace stepped garden layers with stone rims
+    const terraces = [
+      { x: 110, y: canvas.height - 35, rx: 240, ry: 95, rot: -0.08, fill: "rgba(20, 44, 34, 0.72)", rim: "rgba(82, 183, 136, 0.25)" },
+      { x: canvas.width - 130, y: canvas.height - 25, rx: 260, ry: 105, rot: 0.06, fill: "rgba(24, 52, 40, 0.75)", rim: "rgba(100, 223, 223, 0.22)" },
+      { x: 140, y: 75, rx: 195, ry: 70, rot: 0.05, fill: "rgba(18, 40, 32, 0.65)", rim: "rgba(82, 183, 136, 0.2)" },
+      { x: canvas.width - 110, y: 65, rx: 210, ry: 78, rot: -0.1, fill: "rgba(22, 48, 38, 0.68)", rim: "rgba(255, 126, 182, 0.18)" }
+    ];
+    for (const t of terraces) {
+      ctx.fillStyle = t.fill;
+      ctx.strokeStyle = t.rim;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(t.x, t.y, t.rx, t.ry, t.rot, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = "rgba(28, 58, 44, 0.45)";
-    ctx.beginPath();
-    ctx.ellipse(canvas.width - 130, canvas.height - 30, 250, 105, 0.08, 0, Math.PI * 2);
-    ctx.fill();
+    // Elevated platforms
+    const platforms = [
+      { x: 34, y: 430, w: 120, h: 46 },
+      { x: canvas.width - 165, y: 440, w: 130, h: 48 }
+    ];
+    for (const p of platforms) {
+      ctx.fillStyle = "rgba(10, 14, 18, 0.55)";
+      ctx.beginPath();
+      ctx.roundRect(p.x + 4, p.y + 8, p.w, p.h, 10);
+      ctx.fill();
 
-    ctx.fillStyle = "rgba(20, 42, 34, 0.4)";
-    ctx.beginPath();
-    ctx.ellipse(canvas.width - 90, 50, 190, 75, -0.15, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.fillStyle = "#1f352e";
+      ctx.strokeStyle = "rgba(100, 223, 223, 0.32)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 10);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // Wooden stepping pathway
+    // Crystal bridges spanning between terraces
+    const bridges = [
+      { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)" },
+      { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)" }
+    ];
+    for (const b of bridges) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+      ctx.shadowColor = b.edge;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = b.col;
+      ctx.strokeStyle = b.edge;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Clearly visible wooden stepping pathway
     const planks = [
-      { x: 56, y: 525, w: 46, h: 16, a: -0.15 },
-      { x: 112, y: 512, w: 46, h: 16, a: -0.08 },
-      { x: 168, y: 504, w: 46, h: 16, a: 0.02 },
-      { x: 224, y: 506, w: 46, h: 16, a: 0.08 }
+      { x: 56, y: 530, w: 48, h: 16, a: -0.14 },
+      { x: 112, y: 518, w: 48, h: 16, a: -0.07 },
+      { x: 168, y: 510, w: 48, h: 16, a: 0.01 },
+      { x: canvas.width - 210, y: 525, w: 48, h: 16, a: 0.06 },
+      { x: canvas.width - 154, y: 532, w: 48, h: 16, a: 0.02 }
     ];
     for (const p of planks) {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.a);
-      ctx.fillStyle = "#4a3525";
-      ctx.strokeStyle = "#6b4f39";
+      ctx.fillStyle = "#5c402c";
+      ctx.strokeStyle = "#8a6245";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, 4);
@@ -474,7 +517,7 @@
     ];
     for (const r of rocks) {
       ctx.fillStyle = "#2b353b";
-      ctx.strokeStyle = "#404e56";
+      ctx.strokeStyle = "#4f5f69";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.ellipse(r.x, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
@@ -482,15 +525,27 @@
       ctx.stroke();
     }
 
-    // Miniature plants / fern tufts
+    // Miniature bonsai decorations: stone lantern & fern tufts
+    ctx.fillStyle = "#3a454d";
+    ctx.fillRect(62, 412, 16, 18);
+    ctx.fillStyle = "#f4a261";
+    ctx.fillRect(66, 416, 8, 8);
+    ctx.beginPath();
+    ctx.moveTo(56, 412);
+    ctx.lineTo(70, 400);
+    ctx.lineTo(84, 412);
+    ctx.closePath();
+    ctx.fillStyle = "#495761";
+    ctx.fill();
+
     const plants = [
       { x: 42, y: 505 },
-      { x: 265, y: 535 },
+      { x: 265, y: 540 },
       { x: canvas.width - 52, y: 465 },
       { x: canvas.width - 45, y: 78 }
     ];
     for (const pl of plants) {
-      ctx.strokeStyle = "rgba(82, 183, 136, 0.55)";
+      ctx.strokeStyle = "rgba(82, 183, 136, 0.65)";
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       for (let i = -2; i <= 2; i++) {
