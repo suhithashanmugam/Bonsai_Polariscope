@@ -162,6 +162,7 @@
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
   let playerPos = { x: 0, y: 0 };
+  let keysPressed = new Set();
   let particles = [];
   let fireflies = Array.from({ length: 22 }, () => ({
     x: Math.random() * canvas.width,
@@ -802,10 +803,30 @@
     }
   }
 
+  function updatePlayerMovement() {
+    let vx = 0;
+    let vy = 0;
+    if (keysPressed.has("ArrowUp") || keysPressed.has("w") || keysPressed.has("W")) vy -= 1;
+    if (keysPressed.has("ArrowDown") || keysPressed.has("s") || keysPressed.has("S")) vy += 1;
+    if (keysPressed.has("ArrowLeft") || keysPressed.has("a") || keysPressed.has("A")) vx -= 1;
+    if (keysPressed.has("ArrowRight") || keysPressed.has("d") || keysPressed.has("D")) vx += 1;
+
+    if (vx !== 0 || vy !== 0) {
+      const len = Math.hypot(vx, vy);
+      const speed = 0.065; // smooth continuous movement in grid units per frame
+      playerPos.x = Math.max(-0.8, Math.min(COLS - 0.2, playerPos.x + (vx / len) * speed));
+      playerPos.y = Math.max(-0.6, Math.min(ROWS - 0.2, playerPos.y + (vy / len) * speed));
+
+      const gx = Math.round(playerPos.x);
+      const gy = Math.round(playerPos.y);
+      if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
+        cursor = { x: gx, y: gy };
+      }
+    }
+  }
+
   function drawPlayerCharacter() {
-    // Smoothly glide player toward cursor
-    playerPos.x += (cursor.x - playerPos.x) * 0.18;
-    playerPos.y += (cursor.y - playerPos.y) * 0.18;
+    updatePlayerMovement();
 
     const c = tileCenter(playerPos.x, playerPos.y);
     const bob = Math.sin(animTime * 0.005) * 2.5;
@@ -943,6 +964,7 @@
     const gy = Math.floor((my - OFFSET_Y) / TILE_SIZE);
     if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
       cursor = { x: gx, y: gy };
+      playerPos = { x: gx, y: gy };
       rotateTile(gx, gy);
     }
   });
@@ -953,27 +975,13 @@
       return;
     }
 
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "W", "a", "A", "s", "S", "d", "D"].includes(e.key)) {
+      e.preventDefault();
+      keysPressed.add(e.key);
+      return;
+    }
+
     switch (e.key) {
-      case "ArrowUp":
-      case "w":
-      case "W":
-        cursor.y = (cursor.y - 1 + ROWS) % ROWS;
-        break;
-      case "ArrowDown":
-      case "s":
-      case "S":
-        cursor.y = (cursor.y + 1) % ROWS;
-        break;
-      case "ArrowLeft":
-      case "a":
-      case "A":
-        cursor.x = (cursor.x - 1 + COLS) % COLS;
-        break;
-      case "ArrowRight":
-      case "d":
-      case "D":
-        cursor.x = (cursor.x + 1) % COLS;
-        break;
       case " ":
       case "Enter":
       case "e":
@@ -990,6 +998,10 @@
         loadLevel(currentLevelIdx);
         break;
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keysPressed.delete(e.key);
   });
 
   // --- HUD Buttons ---
