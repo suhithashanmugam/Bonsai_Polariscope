@@ -89,13 +89,18 @@
       ]
     },
     {
-      name: "Level 2: Crossed Filters",
+      name: "Level 2: Crystal Terraces",
       pot: { x: 8, y: 5 },
       tiles: [
         { x: 1, y: 1, type: "emitter", dir: 0, angle: 0 },
-        { x: 4, y: 1, type: "polarizer", angle: 90 },
-        { x: 6, y: 1, type: "mirror", slash: "/" },
-        { x: 6, y: 4, type: "bud", targetAngle: 45 }
+        { x: 3, y: 1, type: "polarizer", angle: 90 },
+        { x: 5, y: 1, type: "splitter", dir: 0 },
+        { x: 7, y: 1, type: "waveplate", shift: 45 },
+        { x: 8, y: 1, type: "bud", targetAngle: 45 },
+        { x: 5, y: 3, type: "polarizer", angle: 0 },
+        { x: 5, y: 4, type: "mirror", slash: "/" },
+        { x: 2, y: 4, type: "bud", targetAngle: 90 },
+        { x: 6, y: 3, type: "stone" }
       ]
     },
     {
@@ -553,7 +558,8 @@
 
   const CRYSTAL_BRIDGES = [
     { x: 255, y: 505, w: 96, h: 20, rot: -0.04, col: "rgba(100, 223, 223, 0.28)", edge: "rgba(184, 245, 245, 0.65)", locked: true, activation: 0 },
-    { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false, activation: 1 }
+    { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false, activation: 1 },
+    { x: canvas.width / 2, y: 538, w: 88, h: 18, rot: 0, col: "rgba(82, 183, 136, 0.25)", edge: "rgba(163, 228, 198, 0.6)", locked: true, activation: 0 }
   ];
 
   const RED_BARRIERS = [
