@@ -23,6 +23,7 @@
           <span id="moves-counter" class="moves">Moves: 0</span>
         </div>
         <div class="btn-group">
+          <button id="btn-menu" class="btn" title="Main Menu">Menu</button>
           <button id="btn-prev" class="btn" title="Previous Level">◀</button>
           <button id="btn-next" class="btn" title="Next Level">▶</button>
           <button id="btn-undo" class="btn" title="Undo (Z)">Undo</button>
@@ -35,6 +36,38 @@
 
     <main class="stage-wrapper">
       <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <div id="menu-overlay" class="overlay menu-overlay">
+        <div class="menu-card">
+          <div class="menu-crest" aria-hidden="true">✿ ❖ ✿</div>
+          <h2 class="menu-title">Bonsai Polariscope</h2>
+          <p class="menu-tagline">A Fantasy Garden of Polarized Light &amp; Living Blossoms</p>
+          <div class="menu-buttons">
+            <button id="btn-play" class="btn btn-menu-primary">Play</button>
+            <button id="btn-instructions" class="btn btn-menu-secondary">Instructions</button>
+            <button id="btn-settings" class="btn btn-menu-secondary">Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="settings-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <h2>Garden Settings</h2>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Zen Chime Audio</span>
+              <input type="checkbox" id="setting-sound" checked />
+            </label>
+            <label class="setting-row">
+              <span>Show Grid Lines</span>
+              <input type="checkbox" id="setting-grid" checked />
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-close-settings" class="btn btn-accent">Done</button>
+          </div>
+        </div>
+      </div>
 
       <div id="win-overlay" class="overlay hidden">
         <div class="modal-card">

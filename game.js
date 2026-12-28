@@ -9,6 +9,8 @@
   const winTitleEl = document.getElementById("win-title");
   const winSubtitleEl = document.getElementById("win-subtitle");
   const guideOverlay = document.getElementById("guide-overlay");
+  const menuOverlay = document.getElementById("menu-overlay");
+  const settingsOverlay = document.getElementById("settings-overlay");
 
   const COLS = 10;
   const ROWS = 6;
@@ -29,6 +31,7 @@
 
   // --- Audio (Web Audio API Zen Chimes) ---
   let soundEnabled = true;
+  let showGrid = true;
   let audioCtx = null;
 
   function playTone(freq, duration = 0.14, type = "sine", gainVal = 0.08) {
@@ -450,21 +453,23 @@
 
   function drawGrid() {
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= COLS; x++) {
-      const px = OFFSET_X + x * TILE_SIZE;
-      ctx.beginPath();
-      ctx.moveTo(px, OFFSET_Y);
-      ctx.lineTo(px, OFFSET_Y + ROWS * TILE_SIZE);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= ROWS; y++) {
-      const py = OFFSET_Y + y * TILE_SIZE;
-      ctx.beginPath();
-      ctx.moveTo(OFFSET_X, py);
-      ctx.lineTo(OFFSET_X + COLS * TILE_SIZE, py);
-      ctx.stroke();
+    if (showGrid) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= COLS; x++) {
+        const px = OFFSET_X + x * TILE_SIZE;
+        ctx.beginPath();
+        ctx.moveTo(px, OFFSET_Y);
+        ctx.lineTo(px, OFFSET_Y + ROWS * TILE_SIZE);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= ROWS; y++) {
+        const py = OFFSET_Y + y * TILE_SIZE;
+        ctx.beginPath();
+        ctx.moveTo(OFFSET_X, py);
+        ctx.lineTo(OFFSET_X + COLS * TILE_SIZE, py);
+        ctx.stroke();
+      }
     }
 
     // Keyboard cursor highlight
@@ -766,9 +771,46 @@
   });
 
   const soundBtn = document.getElementById("btn-sound");
+  const settingSound = document.getElementById("setting-sound");
+  const settingGrid = document.getElementById("setting-grid");
+
+  function syncSoundUI() {
+    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    if (settingSound) settingSound.checked = soundEnabled;
+  }
+
   soundBtn.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+    syncSoundUI();
+  });
+
+  if (settingSound) {
+    settingSound.addEventListener("change", () => {
+      soundEnabled = settingSound.checked;
+      syncSoundUI();
+    });
+  }
+
+  if (settingGrid) {
+    settingGrid.addEventListener("change", () => {
+      showGrid = settingGrid.checked;
+    });
+  }
+
+  document.getElementById("btn-menu").addEventListener("click", () => {
+    menuOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-play").addEventListener("click", () => {
+    menuOverlay.classList.add("hidden");
+  });
+  document.getElementById("btn-instructions").addEventListener("click", () => {
+    guideOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-settings").addEventListener("click", () => {
+    settingsOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-close-settings").addEventListener("click", () => {
+    settingsOverlay.classList.add("hidden");
   });
 
   // Start
