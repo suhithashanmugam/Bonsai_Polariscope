@@ -244,6 +244,18 @@
       }
     }
 
+    // 2. Check nearby red pathway barriers
+    for (const rb of RED_BARRIERS) {
+      if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
+        rb.active = false;
+        playTone(440, 0.14, "sine", 0.08);
+        const gx = (rb.x - OFFSET_X) / TILE_SIZE - 0.5;
+        const gy = (rb.y - OFFSET_Y) / TILE_SIZE - 0.5;
+        spawnPetals(gx, gy, "#ff4d6d");
+        return;
+      }
+    }
+
     // 2. Check rotatable polariscope device / canopy / puzzle object at cursor
     const tile = grid[cursor.y]?.[cursor.x];
     if (tile && tile.type === "canopy" && !tile.pruned) {
@@ -274,6 +286,12 @@
     for (const b of CRYSTAL_BRIDGES) {
       if (b.locked && Math.hypot(px - b.x, py - b.y) < 75) {
         return { x: b.x, y: b.y - 24, label: "Unlock [E]" };
+      }
+    }
+
+    for (const rb of RED_BARRIERS) {
+      if (rb.active && Math.hypot(px - rb.x, py - rb.y) < 60) {
+        return { x: rb.x, y: rb.y - 28, label: "Lower Barrier [E]" };
       }
     }
 
@@ -518,6 +536,11 @@
     { x: canvas.width - 335, y: 515, w: 96, h: 20, rot: 0.05, col: "rgba(255, 126, 182, 0.22)", edge: "rgba(255, 180, 215, 0.55)", locked: false, activation: 1 }
   ];
 
+  const RED_BARRIERS = [
+    { x: 140, y: 514, w: 14, h: 38, active: true },
+    { x: canvas.width - 182, y: 528, w: 14, h: 38, active: true }
+  ];
+
   function drawGardenBackground() {
     ctx.save();
 
@@ -656,6 +679,22 @@
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Red colour barriers on garden pathways
+    for (const rb of RED_BARRIERS) {
+      if (!rb.active) continue;
+      ctx.save();
+      ctx.shadowColor = "#ff4d6d";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "rgba(255, 77, 109, 0.35)";
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(rb.x - rb.w / 2, rb.y - rb.h / 2, rb.w, rb.h, 5);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -1032,6 +1071,19 @@
         px < b.x + b.w / 2 + playerRadius &&
         py > b.y - b.h / 2 - playerRadius &&
         py < b.y + b.h / 2 + playerRadius
+      ) {
+        return false;
+      }
+    }
+
+    // 5. Active red pathway barriers
+    for (const rb of RED_BARRIERS) {
+      if (!rb.active) continue;
+      if (
+        px > rb.x - rb.w / 2 - playerRadius &&
+        px < rb.x + rb.w / 2 + playerRadius &&
+        py > rb.y - rb.h / 2 - playerRadius &&
+        py < rb.y + rb.h / 2 + playerRadius
       ) {
         return false;
       }
