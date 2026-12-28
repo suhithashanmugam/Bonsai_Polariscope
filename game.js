@@ -558,14 +558,25 @@
       ctx.stroke();
     }
 
-    // Check if polariscope filters are aligned (any active polarizer not crossed)
-    let filtersAligned = false;
+    // Check if polariscope filters are aligned
+    let totalPolarizers = 0;
+    let alignedPolarizers = 0;
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const t = grid[y]?.[x];
-        if (t && t.type === "polarizer" && !t.crossed) {
-          filtersAligned = true;
+        if (t && t.type === "polarizer") {
+          totalPolarizers++;
+          if (!t.crossed) alignedPolarizers++;
         }
+      }
+    }
+    const filtersAligned = alignedPolarizers > 0;
+    const allFiltersAligned = totalPolarizers > 0 && alignedPolarizers === totalPolarizers;
+
+    // Unlock crystal bridges when all polariscope filters are aligned
+    if (allFiltersAligned) {
+      for (const b of CRYSTAL_BRIDGES) {
+        if (b.locked) b.locked = false;
       }
     }
 
@@ -591,14 +602,17 @@
         ctx.roundRect(-b.w / 2 + 2, -b.h / 2 + 2, b.w - 4, b.h - 4, 4);
         ctx.clip();
 
-        ctx.shadowColor = "#64dfdf";
-        ctx.shadowBlur = 8;
-        ctx.lineWidth = 1.5;
+        ctx.shadowColor = allFiltersAligned ? "#64dfdf" : "#f4a261";
+        ctx.shadowBlur = allFiltersAligned ? 12 : 4;
+        ctx.lineWidth = allFiltersAligned ? 1.8 : 1.2;
+        const warp = allFiltersAligned ? 0 : Math.sin(animTime * 0.008) * 6;
         for (let s = -1; s <= 1; s++) {
-          ctx.strokeStyle = s === 0 ? "rgba(255, 126, 182, 0.85)" : "rgba(100, 223, 223, 0.85)";
+          ctx.strokeStyle = allFiltersAligned
+            ? (s === 0 ? "rgba(255, 126, 182, 0.95)" : "rgba(100, 223, 223, 0.9)")
+            : "rgba(244, 162, 97, 0.5)";
           ctx.beginPath();
           ctx.moveTo(-b.w / 2, s * 4);
-          ctx.bezierCurveTo(-b.w / 6, s * 4 - 5, b.w / 6, s * 4 + 5, b.w / 2, s * 4);
+          ctx.bezierCurveTo(-b.w / 6, s * 4 - 5 + warp, b.w / 6, s * 4 + 5 - warp, b.w / 2, s * 4);
           ctx.stroke();
         }
         ctx.restore();
