@@ -162,6 +162,14 @@
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
   let particles = [];
+  let fireflies = Array.from({ length: 22 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1.2 + Math.random() * 2,
+    speedX: (Math.random() - 0.5) * 0.25,
+    speedY: (Math.random() - 0.5) * 0.2,
+    phase: Math.random() * Math.PI * 2
+  }));
   let levelWon = false;
   let animTime = 0;
 
@@ -414,6 +422,97 @@
       x: OFFSET_X + (gx + 0.5) * TILE_SIZE,
       y: OFFSET_Y + (gy + 0.5) * TILE_SIZE
     };
+  }
+
+  function drawGardenBackground() {
+    ctx.save();
+
+    // Soft moss-green terraces around the perimeter
+    ctx.fillStyle = "rgba(22, 46, 36, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(120, canvas.height - 40, 220, 95, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(28, 58, 44, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(canvas.width - 130, canvas.height - 30, 250, 105, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(20, 42, 34, 0.4)";
+    ctx.beginPath();
+    ctx.ellipse(canvas.width - 90, 50, 190, 75, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wooden stepping pathway
+    const planks = [
+      { x: 56, y: 525, w: 46, h: 16, a: -0.15 },
+      { x: 112, y: 512, w: 46, h: 16, a: -0.08 },
+      { x: 168, y: 504, w: 46, h: 16, a: 0.02 },
+      { x: 224, y: 506, w: 46, h: 16, a: 0.08 }
+    ];
+    for (const p of planks) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.a);
+      ctx.fillStyle = "#4a3525";
+      ctx.strokeStyle = "#6b4f39";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Decorative garden rocks
+    const rocks = [
+      { x: 64, y: 470, rx: 18, ry: 12 },
+      { x: 88, y: 478, rx: 11, ry: 8 },
+      { x: canvas.width - 70, y: 490, rx: 22, ry: 14 },
+      { x: canvas.width - 102, y: 500, rx: 12, ry: 9 },
+      { x: 75, y: 80, rx: 16, ry: 10 }
+    ];
+    for (const r of rocks) {
+      ctx.fillStyle = "#2b353b";
+      ctx.strokeStyle = "#404e56";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Miniature plants / fern tufts
+    const plants = [
+      { x: 42, y: 505 },
+      { x: 265, y: 535 },
+      { x: canvas.width - 52, y: 465 },
+      { x: canvas.width - 45, y: 78 }
+    ];
+    for (const pl of plants) {
+      ctx.strokeStyle = "rgba(82, 183, 136, 0.55)";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(pl.x, pl.y);
+        ctx.quadraticCurveTo(pl.x + i * 5, pl.y - 12, pl.x + i * 9, pl.y - 18 + Math.abs(i) * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Peaceful magical fireflies
+    for (const f of fireflies) {
+      f.x = (f.x + f.speedX + canvas.width) % canvas.width;
+      f.y = (f.y + f.speedY + canvas.height) % canvas.height;
+      const glow = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(animTime * 0.002 + f.phase));
+      ctx.fillStyle = `rgba(180, 245, 220, ${glow.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
   function drawBonsaiBranches() {
@@ -685,6 +784,7 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    drawGardenBackground();
     drawBonsaiBranches();
     drawGrid();
     drawBeams();
