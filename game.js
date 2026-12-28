@@ -179,6 +179,7 @@
   }));
   let levelWon = false;
   let animTime = 0;
+  let gardenPhase = "red"; // "red" | "amber" | "cyan"
 
   function cloneTiles(tiles) {
     return tiles.map(t => ({ ...t }));
@@ -554,9 +555,17 @@
   ];
 
   const RED_BARRIERS = [
-    { x: 140, y: 514, w: 14, h: 38, active: true, phase: "red", colorT: 0, alpha: 1 },
-    { x: canvas.width - 182, y: 528, w: 14, h: 38, active: true, phase: "red", colorT: 0, alpha: 1 }
+    { x: 140, y: 514, w: 14, h: 38, barrierColor: "red", active: false, phase: "red", colorT: 0, alpha: 0 },
+    { x: canvas.width - 182, y: 528, w: 14, h: 38, barrierColor: "amber", active: true, phase: "amber", colorT: 1, alpha: 1 },
+    { x: 205, y: 508, w: 14, h: 38, barrierColor: "cyan", active: true, phase: "cyan", colorT: 2, alpha: 1 }
   ];
+
+  function syncBarriersToPhase() {
+    for (const rb of RED_BARRIERS) {
+      rb.active = rb.barrierColor !== gardenPhase;
+      rb.phase = rb.barrierColor;
+    }
+  }
 
   function drawGardenBackground() {
     ctx.save();
@@ -1396,6 +1405,12 @@
       case "E":
         e.preventDefault();
         interact();
+        break;
+      case "q":
+      case "Q":
+        gardenPhase = gardenPhase === "red" ? "amber" : gardenPhase === "amber" ? "cyan" : "red";
+        syncBarriersToPhase();
+        playTone(gardenPhase === "red" ? 440 : gardenPhase === "amber" ? 554 : 659, 0.14, "sine", 0.08);
         break;
       case "z":
       case "Z":
