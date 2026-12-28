@@ -161,6 +161,7 @@
   let moves = 0;
   let undoStack = [];
   let cursor = { x: 0, y: 0 };
+  let playerPos = { x: 0, y: 0 };
   let particles = [];
   let fireflies = Array.from({ length: 22 }, () => ({
     x: Math.random() * canvas.width,
@@ -801,6 +802,86 @@
     }
   }
 
+  function drawPlayerCharacter() {
+    // Smoothly glide player toward cursor
+    playerPos.x += (cursor.x - playerPos.x) * 0.18;
+    playerPos.y += (cursor.y - playerPos.y) * 0.18;
+
+    const c = tileCenter(playerPos.x, playerPos.y);
+    const bob = Math.sin(animTime * 0.005) * 2.5;
+    const px = c.x;
+    const py = c.y - 6 + bob;
+
+    ctx.save();
+
+    // Soft ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + 18, 15, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle spirit aura
+    ctx.shadowColor = "rgba(100, 223, 223, 0.6)";
+    ctx.shadowBlur = 12;
+
+    // Cloak / body
+    ctx.fillStyle = "#2b6e63";
+    ctx.strokeStyle = "#8ce0d0";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(px - 11, py + 18);
+    ctx.quadraticCurveTo(px - 9, py + 2, px, py);
+    ctx.quadraticCurveTo(px + 9, py + 2, px + 11, py + 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Head
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#fce7d2";
+    ctx.beginPath();
+    ctx.arc(px, py - 3, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive eyes
+    ctx.fillStyle = "#1d2d35";
+    ctx.beginPath();
+    ctx.arc(px - 2.5, py - 3, 1.3, 0, Math.PI * 2);
+    ctx.arc(px + 2.5, py - 3, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wide lotus-leaf / bamboo hat
+    ctx.fillStyle = "#3d8b6b";
+    ctx.strokeStyle = "#a3e4c6";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(px, py - 9, 15, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiny sakura blossom on hat
+    ctx.fillStyle = "#ff7eb6";
+    ctx.beginPath();
+    ctx.arc(px + 6, py - 12, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floating Polariscope Crystal Lantern
+    const lx = px + 14;
+    const ly = py + 4 + Math.sin(animTime * 0.007) * 2;
+    ctx.shadowColor = "#f4a261";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#f4a261";
+    ctx.beginPath();
+    ctx.moveTo(lx, ly - 5);
+    ctx.lineTo(lx + 4, ly);
+    ctx.lineTo(lx, ly + 5);
+    ctx.lineTo(lx - 4, ly);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function updateAndDrawParticles() {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -844,6 +925,7 @@
     drawGrid();
     drawBeams();
     drawTiles();
+    drawPlayerCharacter();
     updateAndDrawParticles();
 
     requestAnimationFrame(render);
