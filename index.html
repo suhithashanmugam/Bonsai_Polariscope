@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bonsai Polariscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">❖</span>
+        <div>
+          <h1>Bonsai Polariscope</h1>
+          <p class="subtitle">Guide polarized light to awaken the bonsai</p>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <div class="level-badge">
+          <span id="level-name">Level 1: First Sprout</span>
+          <span id="moves-counter" class="moves">Moves: 0</span>
+        </div>
+        <div class="btn-group">
+          <button id="btn-prev" class="btn" title="Previous Level">◀</button>
+          <button id="btn-next" class="btn" title="Next Level">▶</button>
+          <button id="btn-undo" class="btn" title="Undo (Z)">Undo</button>
+          <button id="btn-reset" class="btn" title="Reset Level (R)">Reset</button>
+          <button id="btn-guide" class="btn btn-accent" title="Optics Guide">Guide</button>
+          <button id="btn-sound" class="btn" title="Toggle Sound">🔊</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <canvas id="game-canvas" width="960" height="600"></canvas>
+
+      <div id="win-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="bloom-emblem">✿</div>
+          <h2 id="win-title">Bonsai Awakened</h2>
+          <p id="win-subtitle">All blossoms harmonized with the polarized light.</p>
+          <div class="modal-actions">
+            <button id="btn-replay" class="btn">Replay</button>
+            <button id="btn-next-level" class="btn btn-accent">Next Level →</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="guide-overlay" class="overlay hidden">
+        <div class="modal-card guide-card">
+          <h2>Polariscope Optics Guide</h2>
+          <ul class="guide-list">
+            <li><span class="swatch s-0">0°</span> <strong>Horizontal</strong> — Warm Gold beam</li>
+            <li><span class="swatch s-45">45°</span> <strong>Diagonal +</strong> — Sakura Pink beam</li>
+            <li><span class="swatch s-90">90°</span> <strong>Vertical</strong> — Cyan Teal beam</li>
+            <li><span class="swatch s-135">135°</span> <strong>Diagonal −</strong> — Jade Green beam</li>
+          </ul>
+          <div class="guide-rules">
+            <p><strong>Polarizer (Lens):</strong> Click to rotate 45°. Passes light matching its axis (or projects 45°), blocks perpendicular (90° off) light.</p>
+            <p><strong>Waveplate (Prism):</strong> Click to rotate. Shifts incoming polarization by +45° without blocking.</p>
+            <p><strong>Mirror:</strong> Click to flip (`/` or `\`). Reflects beam 90° while keeping polarization.</p>
+            <p><strong>Splitter:</strong> Splits beam straight ahead and 90°.</p>
+            <p><strong>Controls:</strong> Click tiles to rotate, or use <kbd>WASD</kbd>/<kbd>Arrows</kbd> + <kbd>Space</kbd> to rotate, <kbd>Z</kbd> Undo, <kbd>R</kbd> Reset.</p>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-close-guide" class="btn btn-accent">Resume</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="bottom-bar">
+      <span>Click any optical tile to rotate it • Match each bonsai bud's target angle</span>
+      <span id="bud-status">Buds: 0 / 0</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

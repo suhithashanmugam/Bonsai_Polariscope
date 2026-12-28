@@ -1,0 +1,777 @@
+(() => {
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const levelNameEl = document.getElementById("level-name");
+  const movesCounterEl = document.getElementById("moves-counter");
+  const budStatusEl = document.getElementById("bud-status");
+  const winOverlay = document.getElementById("win-overlay");
+  const winTitleEl = document.getElementById("win-title");
+  const winSubtitleEl = document.getElementById("win-subtitle");
+  const guideOverlay = document.getElementById("guide-overlay");
+
+  const COLS = 10;
+  const ROWS = 6;
+  const TILE_SIZE = 80;
+  const OFFSET_X = (canvas.width - COLS * TILE_SIZE) / 2;
+  const OFFSET_Y = (canvas.height - ROWS * TILE_SIZE) / 2;
+
+  // Directions: 0 = Right, 1 = Down, 2 = Left, 3 = Up
+  const DX = [1, 0, -1, 0];
+  const DY = [0, 1, 0, -1];
+
+  const POLARIZATION_COLORS = {
+    0: "#f4a261",   // Horizontal - Warm Gold
+    45: "#ff7eb6",  // Diagonal + - Sakura Pink
+    90: "#64dfdf",  // Vertical - Cyan Teal
+    135: "#52b788"  // Diagonal - - Jade Green
+  };
+
+  // --- Audio (Web Audio API Zen Chimes) ---
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function playTone(freq, duration = 0.14, type = "sine", gainVal = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playRotateSound() {
+    playTone(520, 0.09, "triangle", 0.06);
+  }
+
+  function playBloomSound() {
+    playTone(587.33, 0.25, "sine", 0.08);
+    setTimeout(() => playTone(880, 0.35, "sine", 0.07), 90);
+  }
+
+  function playWinSound() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      setTimeout(() => playTone(f, 0.45, "sine", 0.08), i * 110);
+    });
+  }
+
+  // --- Level Definitions ---
+  // Tile types:
+  // emitter: { type: 'emitter', dir: 0..3, angle: 0|45|90|135 }
+  // polarizer: { type: 'polarizer', angle: 0|45|90|135, locked?: bool }
+  // waveplate: { type: 'waveplate', shift: 45|90, locked?: bool }
+  // mirror: { type: 'mirror', slash: '/' | '\\', locked?: bool }
+  // splitter: { type: 'splitter', dir: 0..3 } (passes straight + turns 90 deg)
+  // stone: { type: 'stone' }
+  // bud: { type: 'bud', targetAngle: 0|45|90|135 }
+  const LEVELS = [
+    {
+      name: "Level 1: First Sprout",
+      pot: { x: 8, y: 5 },
+      tiles: [
+        { x: 1, y: 2, type: "emitter", dir: 0, angle: 0 },
+        { x: 4, y: 2, type: "polarizer", angle: 90 },
+        { x: 7, y: 2, type: "bud", targetAngle: 0 }
+      ]
+    },
+    {
+      name: "Level 2: Crossed Filters",
+      pot: { x: 8, y: 5 },
+      tiles: [
+        { x: 1, y: 1, type: "emitter", dir: 0, angle: 0 },
+        { x: 4, y: 1, type: "polarizer", angle: 90 },
+        { x: 6, y: 1, type: "mirror", slash: "/" },
+        { x: 6, y: 4, type: "bud", targetAngle: 45 }
+      ]
+    },
+    {
+      name: "Level 3: The Waveplate",
+      pot: { x: 8, y: 5 },
+      tiles: [
+        { x: 1, y: 3, type: "emitter", dir: 0, angle: 0 },
+        { x: 3, y: 3, type: "waveplate", shift: 45 },
+        { x: 5, y: 3, type: "polarizer", angle: 135 },
+        { x: 7, y: 3, type: "mirror", slash: "\\" },
+        { x: 7, y: 1, type: "bud", targetAngle: 90 }
+      ]
+    },
+    {
+      name: "Level 4: Split Canopy",
+      pot: { x: 5, y: 5 },
+      tiles: [
+        { x: 1, y: 2, type: "emitter", dir: 0, angle: 90 },
+        { x: 4, y: 2, type: "splitter", dir: 0 },
+        { x: 8, y: 2, type: "bud", targetAngle: 90 },
+        { x: 4, y: 4, type: "waveplate", shift: 45 },
+        { x: 4, y: 5, type: "stone" },
+        { x: 6, y: 4, type: "mirror", slash: "/" },
+        { x: 2, y: 4, type: "bud", targetAngle: 135 }
+      ]
+    },
+    {
+      name: "Level 5: Birefringent Roots",
+      pot: { x: 8, y: 5 },
+      tiles: [
+        { x: 1, y: 1, type: "emitter", dir: 1, angle: 0 },
+        { x: 1, y: 4, type: "mirror", slash: "/" },
+        { x: 3, y: 4, type: "waveplate", shift: 45 },
+        { x: 5, y: 4, type: "splitter", dir: 0 },
+        { x: 8, y: 4, type: "bud", targetAngle: 45 },
+        { x: 5, y: 2, type: "polarizer", angle: 90 },
+        { x: 5, y: 1, type: "bud", targetAngle: 90 },
+        { x: 3, y: 2, type: "stone" }
+      ]
+    },
+    {
+      name: "Level 6: Master's Polariscope",
+      pot: { x: 8, y: 5 },
+      tiles: [
+        { x: 0, y: 2, type: "emitter", dir: 0, angle: 0 },
+        { x: 2, y: 2, type: "splitter", dir: 0 },
+        { x: 2, y: 4, type: "waveplate", shift: 45 },
+        { x: 5, y: 4, type: "mirror", slash: "/" },
+        { x: 5, y: 1, type: "polarizer", angle: 0 },
+        { x: 8, y: 1, type: "bud", targetAngle: 45 },
+        { x: 5, y: 2, type: "waveplate", shift: 45 },
+        { x: 7, y: 2, type: "polarizer", angle: 135 },
+        { x: 8, y: 2, type: "bud", targetAngle: 135 },
+        { x: 4, y: 3, type: "stone" }
+      ]
+    }
+  ];
+
+  // --- Game State ---
+  let currentLevelIdx = 0;
+  let grid = [];
+  let beams = [];
+  let moves = 0;
+  let undoStack = [];
+  let cursor = { x: 0, y: 0 };
+  let particles = [];
+  let levelWon = false;
+  let animTime = 0;
+
+  function cloneTiles(tiles) {
+    return tiles.map(t => ({ ...t }));
+  }
+
+  function loadLevel(idx) {
+    currentLevelIdx = (idx + LEVELS.length) % LEVELS.length;
+    const lvl = LEVELS[currentLevelIdx];
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    for (const t of lvl.tiles) {
+      grid[t.y][t.x] = { ...t, litAngle: null, bloomed: false };
+    }
+    moves = 0;
+    undoStack = [];
+    levelWon = false;
+    winOverlay.classList.add("hidden");
+    levelNameEl.textContent = lvl.name;
+    updateMoves();
+    recomputeOptics();
+  }
+
+  function updateMoves() {
+    movesCounterEl.textContent = `Moves: ${moves}`;
+  }
+
+  function saveUndo() {
+    const snapshot = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (grid[y][x]) snapshot.push({ ...grid[y][x] });
+      }
+    }
+    undoStack.push({ tiles: snapshot, moves });
+  }
+
+  function undo() {
+    if (undoStack.length === 0 || levelWon) return;
+    const prev = undoStack.pop();
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    for (const t of prev.tiles) {
+      grid[t.y][t.x] = { ...t };
+    }
+    moves = prev.moves;
+    updateMoves();
+    recomputeOptics();
+  }
+
+  function isRotatable(tile) {
+    if (!tile || tile.locked) return false;
+    return ["polarizer", "waveplate", "mirror", "splitter"].includes(tile.type);
+  }
+
+  function rotateTile(x, y) {
+    if (levelWon) return;
+    const tile = grid[y]?.[x];
+    if (!isRotatable(tile)) return;
+
+    saveUndo();
+    if (tile.type === "polarizer") {
+      tile.angle = (tile.angle + 45) % 180;
+    } else if (tile.type === "waveplate") {
+      tile.shift = tile.shift === 45 ? 90 : 45;
+    } else if (tile.type === "mirror") {
+      tile.slash = tile.slash === "/" ? "\\" : "/";
+    } else if (tile.type === "splitter") {
+      tile.dir = (tile.dir + 1) % 4;
+    }
+
+    moves++;
+    updateMoves();
+    playRotateSound();
+    recomputeOptics();
+  }
+
+  // --- Optics Simulation ---
+  function recomputeOptics() {
+    beams = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (grid[y][x]) {
+          grid[y][x].litAngle = null;
+        }
+      }
+    }
+
+    const queue = [];
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[y][x];
+        if (t && t.type === "emitter") {
+          queue.push({ x, y, dir: t.dir, angle: t.angle });
+        }
+      }
+    }
+
+    const visited = new Set();
+    let steps = 0;
+
+    while (queue.length > 0 && steps < 200) {
+      steps++;
+      const ray = queue.shift();
+      const key = `${ray.x},${ray.y},${ray.dir},${ray.angle}`;
+      if (visited.has(key)) continue;
+      visited.add(key);
+
+      let cx = ray.x + DX[ray.dir];
+      let cy = ray.y + DY[ray.dir];
+      let segStart = { x: ray.x, y: ray.y };
+
+      while (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
+        const tile = grid[cy][cx];
+        if (!tile) {
+          cx += DX[ray.dir];
+          cy += DY[ray.dir];
+          continue;
+        }
+
+        // Hit a tile
+        beams.push({
+          x1: segStart.x,
+          y1: segStart.y,
+          x2: cx,
+          y2: cy,
+          angle: ray.angle
+        });
+
+        if (tile.type === "stone" || tile.type === "emitter") {
+          break;
+        }
+
+        if (tile.type === "bud") {
+          tile.litAngle = ray.angle;
+          break;
+        }
+
+        if (tile.type === "polarizer") {
+          const diff = Math.abs(ray.angle - tile.angle);
+          if (diff === 90) {
+            // Crossed polarizer blocks light
+            break;
+          }
+          queue.push({ x: cx, y: cy, dir: ray.dir, angle: tile.angle });
+          break;
+        }
+
+        if (tile.type === "waveplate") {
+          const newAngle = (ray.angle + tile.shift) % 180;
+          queue.push({ x: cx, y: cy, dir: ray.dir, angle: newAngle });
+          break;
+        }
+
+        if (tile.type === "mirror") {
+          // '/' : 0->3, 3->0, 1->2, 2->1
+          // '\' : 0->1, 1->0, 2->3, 3->2
+          let newDir;
+          if (tile.slash === "/") {
+            newDir = [3, 2, 1, 0][ray.dir];
+          } else {
+            newDir = [1, 0, 3, 2][ray.dir];
+          }
+          queue.push({ x: cx, y: cy, dir: newDir, angle: ray.angle });
+          break;
+        }
+
+        if (tile.type === "splitter") {
+          queue.push({ x: cx, y: cy, dir: ray.dir, angle: ray.angle });
+          queue.push({ x: cx, y: cy, dir: (ray.dir + 1) % 4, angle: ray.angle });
+          break;
+        }
+
+        break;
+      }
+
+      if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) {
+        beams.push({
+          x1: segStart.x,
+          y1: segStart.y,
+          x2: cx,
+          y2: cy,
+          angle: ray.angle
+        });
+      }
+    }
+
+    checkWinCondition();
+  }
+
+  function checkWinCondition() {
+    let totalBuds = 0;
+    let bloomedBuds = 0;
+
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[y][x];
+        if (t && t.type === "bud") {
+          totalBuds++;
+          const isBloomed = t.litAngle === t.targetAngle;
+          if (isBloomed && !t.bloomed) {
+            spawnPetals(x, y, POLARIZATION_COLORS[t.targetAngle]);
+            playBloomSound();
+          }
+          t.bloomed = isBloomed;
+          if (isBloomed) bloomedBuds++;
+        }
+      }
+    }
+
+    budStatusEl.textContent = `Buds: ${bloomedBuds} / ${totalBuds}`;
+
+    if (totalBuds > 0 && bloomedBuds === totalBuds && !levelWon) {
+      levelWon = true;
+      playWinSound();
+      setTimeout(() => {
+        if (currentLevelIdx === LEVELS.length - 1) {
+          winTitleEl.textContent = "Master of the Polariscope!";
+          winSubtitleEl.textContent = `You awakened all ${LEVELS.length} bonsai trees.`;
+        } else {
+          winTitleEl.textContent = "Bonsai Awakened";
+          winSubtitleEl.textContent = `Completed in ${moves} moves.`;
+        }
+        winOverlay.classList.remove("hidden");
+      }, 450);
+    }
+  }
+
+  function spawnPetals(gx, gy, color) {
+    const cx = OFFSET_X + (gx + 0.5) * TILE_SIZE;
+    const cy = OFFSET_Y + (gy + 0.5) * TILE_SIZE;
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.6 + Math.random() * 2.2;
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 0.5,
+        life: 1,
+        decay: 0.012 + Math.random() * 0.015,
+        size: 3 + Math.random() * 4,
+        color
+      });
+    }
+  }
+
+  // --- Rendering ---
+  function tileCenter(gx, gy) {
+    return {
+      x: OFFSET_X + (gx + 0.5) * TILE_SIZE,
+      y: OFFSET_Y + (gy + 0.5) * TILE_SIZE
+    };
+  }
+
+  function drawBonsaiBranches() {
+    const lvl = LEVELS[currentLevelIdx];
+    const pot = tileCenter(lvl.pot.x, lvl.pot.y);
+
+    // Draw subtle bonsai pot at pot position
+    ctx.save();
+    ctx.fillStyle = "#2b211c";
+    ctx.strokeStyle = "#544138";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pot.x - 28, pot.y + 8, 56, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Draw organic branches to each bud
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[y][x];
+        if (t && t.type === "bud") {
+          const b = tileCenter(x, y);
+          ctx.beginPath();
+          ctx.moveTo(pot.x, pot.y + 8);
+          const cpX = (pot.x + b.x) / 2 + 25;
+          const cpY = (pot.y + b.y) / 2 - 20;
+          ctx.quadraticCurveTo(cpX, cpY, b.x, b.y);
+          ctx.strokeStyle = t.bloomed ? "rgba(138, 108, 86, 0.7)" : "rgba(100, 82, 70, 0.45)";
+          ctx.lineWidth = 6;
+          ctx.lineCap = "round";
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawGrid() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) {
+      const px = OFFSET_X + x * TILE_SIZE;
+      ctx.beginPath();
+      ctx.moveTo(px, OFFSET_Y);
+      ctx.lineTo(px, OFFSET_Y + ROWS * TILE_SIZE);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= ROWS; y++) {
+      const py = OFFSET_Y + y * TILE_SIZE;
+      ctx.beginPath();
+      ctx.moveTo(OFFSET_X, py);
+      ctx.lineTo(OFFSET_X + COLS * TILE_SIZE, py);
+      ctx.stroke();
+    }
+
+    // Keyboard cursor highlight
+    const curX = OFFSET_X + cursor.x * TILE_SIZE;
+    const curY = OFFSET_Y + cursor.y * TILE_SIZE;
+    ctx.strokeStyle = "rgba(100, 223, 223, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(curX + 2, curY + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.restore();
+  }
+
+  function drawBeams() {
+    for (const b of beams) {
+      const p1 = tileCenter(b.x1, b.y1);
+      const p2 = tileCenter(b.x2, b.y2);
+      const color = POLARIZATION_COLORS[b.angle] || "#ffffff";
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      // Polarization tick marks along the beam
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      const count = Math.floor(len / 28);
+      const rad = (b.angle * Math.PI) / 180;
+      const tx = Math.cos(rad) * 7;
+      const ty = Math.sin(rad) * 7;
+
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 1.6;
+      ctx.globalAlpha = 0.85;
+      for (let i = 1; i <= count; i++) {
+        const t = (i / (count + 1) + (animTime * 0.0004) % 1) % 1;
+        const mx = p1.x + dx * t;
+        const my = p1.y + dy * t;
+        ctx.beginPath();
+        ctx.moveTo(mx - tx, my - ty);
+        ctx.lineTo(mx + tx, my + ty);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawTiles() {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const t = grid[y][x];
+        if (!t) continue;
+        const c = tileCenter(x, y);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+
+        if (t.type === "emitter") {
+          const col = POLARIZATION_COLORS[t.angle];
+          ctx.fillStyle = "#1f2a35";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Direction arrow
+          ctx.rotate((t.dir * Math.PI) / 2);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(14, 0);
+          ctx.lineTo(4, -7);
+          ctx.lineTo(4, 7);
+          ctx.closePath();
+          ctx.fill();
+        } else if (t.type === "polarizer") {
+          const col = POLARIZATION_COLORS[t.angle];
+          ctx.fillStyle = "rgba(30, 42, 54, 0.9)";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Polarization axis lines
+          ctx.rotate((t.angle * Math.PI) / 180);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          for (let offset = -10; offset <= 10; offset += 10) {
+            ctx.beginPath();
+            ctx.moveTo(-16, offset);
+            ctx.lineTo(16, offset);
+            ctx.stroke();
+          }
+        } else if (t.type === "waveplate") {
+          ctx.fillStyle = "rgba(40, 32, 58, 0.9)";
+          ctx.strokeStyle = "#b892ff";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(-22, -22, 44, 44, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#e0c3fc";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`+${t.shift}°`, 0, 0);
+        } else if (t.type === "mirror") {
+          ctx.strokeStyle = "#a8dadc";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          if (t.slash === "/") {
+            ctx.moveTo(-18, 18);
+            ctx.lineTo(18, -18);
+          } else {
+            ctx.moveTo(-18, -18);
+            ctx.lineTo(18, 18);
+          }
+          ctx.stroke();
+        } else if (t.type === "splitter") {
+          ctx.fillStyle = "rgba(28, 46, 56, 0.9)";
+          ctx.strokeStyle = "#64dfdf";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -22);
+          ctx.lineTo(22, 0);
+          ctx.lineTo(0, 22);
+          ctx.lineTo(-22, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (t.type === "stone") {
+          ctx.fillStyle = "#2b3138";
+          ctx.strokeStyle = "#495057";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 2, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (t.type === "bud") {
+          const targetCol = POLARIZATION_COLORS[t.targetAngle];
+          const pulse = t.bloomed ? 4 * Math.sin(animTime * 0.005) : 0;
+
+          if (t.bloomed) {
+            ctx.shadowColor = targetCol;
+            ctx.shadowBlur = 18;
+          }
+
+          ctx.fillStyle = t.bloomed ? targetCol : "#1c242b";
+          ctx.strokeStyle = targetCol;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20 + pulse * 0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = t.bloomed ? "#0b0f14" : targetCol;
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`${t.targetAngle}°`, 0, 0);
+        }
+
+        ctx.restore();
+      }
+    }
+  }
+
+  function updateAndDrawParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function render(time) {
+    animTime = time;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle radial stage glow
+    const grad = ctx.createRadialGradient(
+      canvas.width / 2,
+      canvas.height / 2,
+      40,
+      canvas.width / 2,
+      canvas.height / 2,
+      460
+    );
+    grad.addColorStop(0, "#131b24");
+    grad.addColorStop(1, "#0a0e13");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawBonsaiBranches();
+    drawGrid();
+    drawBeams();
+    drawTiles();
+    updateAndDrawParticles();
+
+    requestAnimationFrame(render);
+  }
+
+  // --- Input Handling ---
+  canvas.addEventListener("click", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const mx = (e.clientX - rect.left) * scaleX;
+    const my = (e.clientY - rect.top) * scaleY;
+
+    const gx = Math.floor((mx - OFFSET_X) / TILE_SIZE);
+    const gy = Math.floor((my - OFFSET_Y) / TILE_SIZE);
+    if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
+      cursor = { x: gx, y: gy };
+      rotateTile(gx, gy);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (!guideOverlay.classList.contains("hidden")) {
+      if (e.key === "Escape") guideOverlay.classList.add("hidden");
+      return;
+    }
+
+    switch (e.key) {
+      case "ArrowUp":
+      case "w":
+      case "W":
+        cursor.y = (cursor.y - 1 + ROWS) % ROWS;
+        break;
+      case "ArrowDown":
+      case "s":
+      case "S":
+        cursor.y = (cursor.y + 1) % ROWS;
+        break;
+      case "ArrowLeft":
+      case "a":
+      case "A":
+        cursor.x = (cursor.x - 1 + COLS) % COLS;
+        break;
+      case "ArrowRight":
+      case "d":
+      case "D":
+        cursor.x = (cursor.x + 1) % COLS;
+        break;
+      case " ":
+      case "Enter":
+      case "e":
+      case "E":
+        e.preventDefault();
+        rotateTile(cursor.x, cursor.y);
+        break;
+      case "z":
+      case "Z":
+        undo();
+        break;
+      case "r":
+      case "R":
+        loadLevel(currentLevelIdx);
+        break;
+    }
+  });
+
+  // --- HUD Buttons ---
+  document.getElementById("btn-prev").addEventListener("click", () => loadLevel(currentLevelIdx - 1));
+  document.getElementById("btn-next").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+  document.getElementById("btn-undo").addEventListener("click", undo);
+  document.getElementById("btn-reset").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-replay").addEventListener("click", () => loadLevel(currentLevelIdx));
+  document.getElementById("btn-next-level").addEventListener("click", () => loadLevel(currentLevelIdx + 1));
+
+  document.getElementById("btn-guide").addEventListener("click", () => {
+    guideOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-close-guide").addEventListener("click", () => {
+    guideOverlay.classList.add("hidden");
+  });
+
+  const soundBtn = document.getElementById("btn-sound");
+  soundBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? "🔊" : "🔇";
+  });
+
+  // Start
+  loadLevel(0);
+  requestAnimationFrame(render);
+})();
